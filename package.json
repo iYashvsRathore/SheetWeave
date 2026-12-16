@@ -1,0 +1,81 @@
+{
+  "name": "excel-merge-resolver",
+  "displayName": "%extension.displayName%",
+  "description": "%extension.description%",
+  "version": "0.1.0",
+  "publisher": "IvsYashRathore",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.150.0",
+    "node": ">=22.12.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "excel",
+    "xlsx",
+    "merge",
+    "conflict",
+    "git"
+  ],
+  "main": "./dist/extension.js",
+  "l10n": "./l10n",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.untrustedWorkspaces.description%"
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.virtualWorkspaces.description%"
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "excelMerge.showLog",
+        "title": "%command.showLog.title%",
+        "category": "%command.category%"
+      }
+    ]
+  },
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p test/integration",
+    "build": "npm run typecheck && node esbuild.mjs",
+    "build:production": "node esbuild.mjs --production",
+    "vscode:prepublish": "npm run typecheck && npm run build:production",
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "test:integration": "node esbuild.mjs --integration && node out/test/integration/runTest.js",
+    "fixtures": "node esbuild.mjs --scripts && node out/scripts/generate-fixtures.js",
+    "sample-repo": "node esbuild.mjs --scripts && node out/scripts/create-sample-repo.js",
+    "package": "vsce package --no-dependencies --out excel-merge-resolver.vsix"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/mocha": "10.0.10",
+    "@types/node": "22.20.8",
+    "@types/vscode": "1.150.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "fast-xml-parser": "5.12.1",
+    "fast-xml-validator": "1.4.4",
+    "fflate": "0.8.4",
+    "globals": "17.15.0",
+    "mocha": "12.0.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extension.displayName": "Excel Merge Resolver",
+  "extension.description": "Resolve git merge conflicts in Excel workbooks (.xlsx, .xlsm) sheet by sheet and row by row.",
+  "capabilities.untrustedWorkspaces.description": "Resolving a conflict reads and writes workbooks and runs git in the repository, so the workspace must be trusted.",
+  "capabilities.virtualWorkspaces.description": "Conflict resolution needs a local git repository and file system, which virtual workspaces do not provide.",
+  "command.category": "Excel Merge",
+  "command.showLog.title": "Show Log"
+}
