@@ -28,6 +28,15 @@ Git treats `.xlsx` and `.xlsm` as binary, so there are no conflict markers. Show
   - `false`: every hunk, one-sided ones included, is unresolved until the user picks an action.
   - `true`: a one-sided hunk is pre-resolved as **Auto-merged** only when the base proves the other side did not
     touch it. It stays listed, navigable and changeable with the same four actions, and can be undone.
+- Clarifications approved by the user (2026-12-16, phase 2):
+  - A column that exists on only one side, or that both sides deleted, is a **column conflict** with the same
+    four actions.
+    - Accepting the side that has the column, or either Combination, keeps it; its values come from that side.
+    - Rows are compared on the columns both sides have, so an inserted column does not mark every row as changed.
+  - Rows identical on both sides inside a hunk ("Same on both") appear once under Accept Combination.
+  - Formula cells compare the formula only (relative R1C1). The cached result is ignored because Excel
+    recalculates on load.
+  - Scenario 3's "1, 2 and 1" are per-sheet counts (Orders, Customers, Summary), four hunks in total.
 
 ## Resolution actions
 

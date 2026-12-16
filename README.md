@@ -3,9 +3,10 @@
 A VS Code extension for resolving git merge conflicts in Excel workbooks (`.xlsx`, `.xlsm`) sheet by sheet
 and row by row.
 
-> **Status: in development (phase 1 of 6).** The extension currently activates and provides only the
-> **Excel Merge: Show Log** command. Conflict resolution is not implemented yet. See
-> `docs/PROGRESS.md`.
+> **Status: in development (phase 2 of 6).** The extension currently activates and provides only the
+> **Excel Merge: Show Log** command. The diff and merge engine (`src/engine`) is implemented and tested,
+> but it is not wired into the extension yet: reading and writing workbooks, and the merge window,
+> come in later phases. See `docs/PROGRESS.md`.
 
 ## Development
 

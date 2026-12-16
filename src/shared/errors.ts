@@ -7,6 +7,10 @@
 /** Stable error codes. Codes are part of the support contract: never rename or reuse one. */
 export const ErrorCodes = {
   unexpected: 'EMR0000',
+  /** The engine was given a combination of versions that git cannot produce (for example no side at all). */
+  invalidMergeInput: 'EMR0100',
+  /** A resolution referred to a conflict that is not part of the session. */
+  unknownConflict: 'EMR0101',
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

@@ -118,7 +118,7 @@ const salesReport: Scenario = {
   id: 'three-sheets',
   fileName: 'sales-report.xlsx',
   description:
-    'Conflicts on three sheets. Orders: both append. Customers: same cell edited on both sides, and a row deleted by current but edited by incoming, plus one-sided edits that auto-merge. Summary: both change the same total formula; incoming changes the owner only.',
+    'Conflicts on three sheets. Orders: both append. Customers: same cell edited on both sides, a row deleted by current but edited by incoming, and one one-sided edit per side (unresolved by default; auto-merged only with excelMerge.autoMergeOneSided). Summary: both change the count and total formulas; incoming changes the owner only.',
   inSampleRepo: true,
   build: () => {
     const orders = baseOrders();
@@ -149,6 +149,100 @@ const salesReport: Scenario = {
         sheet('Customers', 2, incomingCustomers, { columnWidths: customerWidths }),
         sheet('Summary', 3, summaryRows(incomingOrders, 111, 'Finance APAC'), { columnWidths: [16, 14] }),
       ),
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Several hunks on one sheet (acceptance scenario 2 and its variants). Data row n is sheet row
+// index n because the header is row index 0.
+// ---------------------------------------------------------------------------------------------
+
+export const LEDGER_HEADER = ['Entry', 'Account', 'Qty', 'Amount'] as const;
+const ledgerAccounts = ['Travel', 'Office', 'Software', 'Hardware', 'Training'] as const;
+
+function ledgerRow(id: string, random: () => number): RowInput {
+  return [id, pick(random, ledgerAccounts), 1 + Math.floor(random() * 50), { v: amount(random), s: Styles.integer }];
+}
+
+export function ledgerRows(): RowInput[] {
+  const random = seededRandom(51);
+  const rows: RowInput[] = [[...LEDGER_HEADER]];
+  for (let n = 1; n <= 100; n++) {
+    rows.push(ledgerRow(`LED-${String(n).padStart(4, '0')}`, random));
+  }
+  return rows;
+}
+
+/** Incoming-style edit: adds 100 to Qty. */
+const editQty = (row: CellInput[]): void => {
+  row[2] = Number(row[2]) + 100;
+};
+/** Current-style edit: adds 5 to Amount. */
+const editAmount = (row: CellInput[]): void => {
+  const cell = row[3];
+  row[3] = { v: (typeof cell === 'object' && cell !== null ? Number(cell.v) : 0) + 5, s: Styles.integer };
+};
+
+function editDataRows(rows: readonly RowInput[], ranges: readonly (readonly [number, number])[], update: (row: CellInput[]) => void): RowInput[] {
+  let out = [...rows];
+  for (const [from, to] of ranges) {
+    for (let n = from; n <= to; n++) {
+      out = replaceRow(out, n, update);
+    }
+  }
+  return out;
+}
+
+function insertAfterDataRow(rows: readonly RowInput[], after: number, count: number, prefix: string, seed: number): RowInput[] {
+  const random = seededRandom(seed);
+  const added = Array.from({ length: count }, (_, i) => ledgerRow(`${prefix}-${String(i + 1).padStart(2, '0')}`, random));
+  return [...rows.slice(0, after + 1), ...added, ...rows.slice(after + 1)];
+}
+
+const ledgerWidths = [12, 14, 8, 12];
+
+const multiHunk: Scenario = {
+  id: 'multi-hunk',
+  fileName: 'multi-hunk.xlsx',
+  description: 'Ledger with 100 rows. Incoming edits Qty in data rows 10–20 and 50–70; current edits Amount in data rows 30–40 and 80–95. Four independent hunks.',
+  inSampleRepo: true,
+  build: () => {
+    const base = ledgerRows();
+    return {
+      base: workbook(sheet('Ledger', 1, base, { columnWidths: ledgerWidths })),
+      current: workbook(sheet('Ledger', 1, editDataRows(base, [[30, 40], [80, 95]], editAmount), { columnWidths: ledgerWidths })),
+      incoming: workbook(sheet('Ledger', 1, editDataRows(base, [[10, 20], [50, 70]], editQty), { columnWidths: ledgerWidths })),
+    };
+  },
+};
+
+const multiHunkOverlap: Scenario = {
+  id: 'multi-hunk-overlap',
+  fileName: 'multi-hunk-overlap.xlsx',
+  description: 'Incoming edits Qty in data rows 10–20 and current edits Amount in data rows 15–25: one both-modified hunk over base rows 10–25.',
+  inSampleRepo: true,
+  build: () => {
+    const base = ledgerRows();
+    return {
+      base: workbook(sheet('Ledger', 1, base, { columnWidths: ledgerWidths })),
+      current: workbook(sheet('Ledger', 1, editDataRows(base, [[15, 25]], editAmount), { columnWidths: ledgerWidths })),
+      incoming: workbook(sheet('Ledger', 1, editDataRows(base, [[10, 20]], editQty), { columnWidths: ledgerWidths })),
+    };
+  },
+};
+
+const multiHunkInsert: Scenario = {
+  id: 'multi-hunk-insert',
+  fileName: 'multi-hunk-insert.xlsx',
+  description: 'Incoming inserts 5 rows after data row 20 and current inserts 3 rows after data row 60: two hunks with different row numbers on each side.',
+  inSampleRepo: true,
+  build: () => {
+    const base = ledgerRows();
+    return {
+      base: workbook(sheet('Ledger', 1, base, { columnWidths: ledgerWidths })),
+      current: workbook(sheet('Ledger', 1, insertAfterDataRow(base, 60, 3, 'CUR', 53), { columnWidths: ledgerWidths })),
+      incoming: workbook(sheet('Ledger', 1, insertAfterDataRow(base, 20, 5, 'INC', 52), { columnWidths: ledgerWidths })),
     };
   },
 };
@@ -460,6 +554,9 @@ const large: Scenario = {
 export const SCENARIOS: readonly Scenario[] = [
   acceptance,
   salesReport,
+  multiHunk,
+  multiHunkOverlap,
+  multiHunkInsert,
   sameCell,
   deleteVsEdit,
   renamedSheet,

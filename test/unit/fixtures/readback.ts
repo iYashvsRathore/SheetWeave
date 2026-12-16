@@ -69,6 +69,8 @@ export interface ReadSheet {
   readonly rows: ReadValue[][];
   /** A1 reference → formula text, or `shared:<si>` for shared formula followers. */
   readonly formulas: Map<string, string>;
+  /** Shared formula index → A1 reference of the cell that holds its text. */
+  readonly sharedMasters: Map<string, string>;
 }
 
 export interface ReadWorkbook {
@@ -141,6 +143,7 @@ export function readWorkbook(zip: Uint8Array): ReadWorkbook {
     const part = wbRels.find((r) => r.id === relId)?.target ?? '';
     const rows: ReadValue[][] = [];
     const formulas = new Map<string, string>();
+    const sharedMasters = new Map<string, string>();
     for (const row of children(child(child(xml(part), 'worksheet'), 'sheetData'), 'row')) {
       for (const c of children(row, 'c')) {
         const ref = attr(c, 'r') ?? '';
@@ -163,7 +166,11 @@ export function readWorkbook(zip: Uint8Array): ReadWorkbook {
         const f = children(c, 'f')[0];
         if (f !== undefined) {
           const formula = text(f);
-          formulas.set(ref, formula === '' && attr(f, 't') === 'shared' ? `shared:${attr(f, 'si') ?? ''}` : formula);
+          const shared = attr(f, 't') === 'shared';
+          formulas.set(ref, formula === '' && shared ? `shared:${attr(f, 'si') ?? ''}` : formula);
+          if (shared && formula !== '') {
+            sharedMasters.set(attr(f, 'si') ?? '', ref);
+          }
         }
         while (rows.length <= r) {
           rows.push([]);
@@ -175,7 +182,7 @@ export function readWorkbook(zip: Uint8Array): ReadWorkbook {
         target[col] = value;
       }
     }
-    return { name: attr(s, 'name') ?? '', sheetId: Number(attr(s, 'sheetId')), part, rows, formulas };
+    return { name: attr(s, 'name') ?? '', sheetId: Number(attr(s, 'sheetId')), part, rows, formulas, sharedMasters };
   });
   return { parts, sheets, xml };
 }

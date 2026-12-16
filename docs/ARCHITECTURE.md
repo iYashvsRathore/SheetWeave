@@ -1,6 +1,7 @@
 # Architecture: Excel Merge Resolver
 
-Status: Phase 1 (scaffold). This note describes the target design that later phases implement.
+Status: Phases 1 (scaffold) and 2 (engine) are built. The rest of this note describes the target design that
+later phases implement.
 Requirements come from [the specification](../.github/skills/build-excel-merge/spec.md) and
 [production standards](../.github/skills/build-excel-merge/production-standards.md). The merge window
 layout follows [the mockup](./Excel%20Merge%20Resolver%20—%20Merge%20Window%20Mockup.html).
@@ -56,27 +57,63 @@ and `shell: true` everywhere, so git is only ever called through `execFile` with
 
 ## 4. Merge model (engine)
 
-- **Sheets** are matched by sheet ID, then by name. Added, deleted and renamed sheets are sheet-level conflicts.
-- **Columns** are matched by header text, so an inserted column does not mark every row as changed.
-- **Rows** are aligned by a user-chosen key column when one is set; otherwise rows are hashed and aligned with
-  a histogram diff (falling back to Myers). Duplicate rows are kept as separate entries.
-- **Cells** compare value, type and formula. Formulas are normalised to relative R1C1 form so shifted rows do
-  not show false differences. Style-only changes are ignored by default.
-- **Hunks:** a sheet has any number of them. A run of differing rows separated from the next by at least one
-  unchanged row is its own hunk, resolved independently. Changes from both sides whose base ranges overlap or touch
-  form one hunk. The kinds are `current-only`, `incoming-only`, `both-modified`, `delete-vs-modify` and
-  `both-added`.
-- **Auto-merge** is controlled by `excelMerge.autoMergeOneSided`, default `false`.
-  - Off: every hunk waits for a choice.
-  - On: a one-sided hunk is pre-resolved as auto-merged only when the base proves the other side left it untouched.
-    It stays listed and can be changed or undone.
-- **Resolutions:** Accept Incoming, Accept Current, Accept Combination (Incoming First) and Accept Combination
+Implemented in phase 2 (`src/engine`, pure TypeScript, entry point `diffWorkbook` → `createSession`).
+
+- **Input** is a `WorkbookModel` per version: sheets with ID, name and dense rows of cells (typed value, A1 formula
+  with shared formulas expanded, an opaque style fingerprint). A missing version means add/add (no base) or
+  modify/delete (no side).
+- **Sheets** are matched by sheet ID and name, then by name, then by ID (so an add/add whose sheets happen to
+  share an ID still pairs by name). Sheets added, deleted or renamed by a side are **sheet conflicts**. A sheet
+  present on only one side has no row conflicts; the sheet conflict decides whether it stays.
+- **Columns:** versions with the same width are matched by position, so an edited header is an ordinary row
+  change. When widths differ, columns are matched by header text (trimmed, case-insensitive), using a longest
+  common subsequence so blank or repeated headers keep their order.
+  - Rows are compared on the columns present on both sides.
+  - A column present on only one side, or deleted by both, is a **column conflict** with the same four actions.
+    Accepting the side that has the column, or either Combination, keeps it. Its cell values come from that
+    side's version of each row, falling back to the base.
+  - A column that a side removed at one position and added at another under the same header is reported as
+    `column-moved` and blocks Accept Merge.
+  - Formulas are compared with their column references mapped into the unified columns, so an inserted column
+    does not change formulas that refer across it.
+- **Rows** are aligned by a key column when `keyColumns` names one (header text per sheet). Otherwise they are
+  aligned by row hashes with a histogram diff that falls back to Myers within an edit budget. Duplicate rows
+  stay separate entries.
+  - Identical aligned rows are anchors, and everything between two anchors is a change region.
+  - Inside a region, a modified row is linked to its base row: by key, or (without a key) when at least half
+    of the non-empty cells are equal.
+  - A missing key column is a `key-column-missing` blocker.
+- **Cells** compare type and value. Formula cells compare only the formula, in relative R1C1 form; the cached
+  result is ignored because Excel recalculates on load. Style-only changes count only with `compareStyles`.
+- **Hunks:** each side's change regions, in base coordinates, are merged when they overlap or touch. Every
+  merged group is one independently resolved hunk.
+  - Classification: `incoming-only` or `current-only` (the other side did not touch the range), `both-added`
+    (empty base range), `delete-vs-modify` (a base row deleted by one side and modified by the other), otherwise
+    `both-modified`.
+  - A hunk where both sides made the same change is still a hunk, flagged `identical`.
+  - Each hunk also carries per-side ranges and rows (status, base row, changed columns, `sameOnBoth`) and the
+    number of rows Combination would duplicate.
+  - `segments` interleave unchanged runs with hunks, giving per-side row numbers for folding and filler rows.
+- **Modify/delete** is one file-level conflict. The deleting side's action deletes the file; any other action
+  keeps the other side's workbook unchanged.
+- **Auto-merge:** with `autoMergeOneSided`, a conflict starts as `auto-merged` only when it is one-sided and a
+  base exists that proves it. Column conflicts also require that the side keeping a deleted column did not edit
+  it. Auto-merged conflicts stay listed and can be changed, reverted and reset.
+- **Resolutions:** Accept Incoming, Accept Current, Accept Combination (Incoming First), Accept Combination
   (Current First).
-  - They apply per hunk, per active sheet (Apply to sheet) or for the whole workbook (Apply to workbook). Sheet and
-    workbook actions skip resolved and auto-merged hunks.
-  - A side's rows for a hunk are base when that side did not touch the range, and empty when it added nothing there.
-  - Revert, undo, redo and reset are operations on an immutable resolution log.
-  - Accept Combination warns before duplicating modified rows, or keys when a key column is set.
+  - A side that did not touch a hunk contributes its base rows.
+  - Rows identical on both sides inside a hunk appear once under Combination.
+  - For a renamed sheet, Combination takes the name of the side that comes first.
+- **Session:** `resolve`, `applyToScope` (sheet or workbook, unresolved conflicts only), `revert`, `reset`,
+  `undo` and `redo` return new sessions over an immutable log of state snapshots. Operations that change nothing
+  add no entry. `adjacentConflict` gives Previous/Next across sheets (wrapping, optionally unresolved only).
+  `previewResolution` gives rows kept and discarded, duplicated rows, duplicate keys, and columns and sheets
+  kept or discarded, for confirmations. `acceptMergeCheck` requires no unresolved conflicts and no blockers,
+  including duplicate sheet names in the result.
+- **Result:** `buildResult` describes the merged workbook as references into the three versions (a row's
+  source version and its links to the other versions, plus the result columns). Unresolved hunks become
+  placeholders, or current rows for the Open in Excel preview. Result cells are the source cells verbatim; the
+  writer re-targets formula references to the result layout and recalculates on load.
 
 ## 5. Merge window (webview)
 
@@ -96,6 +133,8 @@ Layout from the mockup (`1280×820`, with VS Code Light, Dark and High Contrast 
   - Unchanged runs fold into "··· N rows unchanged". Filler rows keep hunks aligned.
   - An amber **conflict bar** sits above each hunk ("Conflict k/m · Accept Incoming | Accept Combination
     (Incoming First)", and the current equivalents). It shows the choice and `Revert` once resolved.
+  - Column conflicts (decided in phase 2; the mockup has no frame for them) get the same bar on the column
+    header. Sheet conflicts (added, deleted, renamed) get it above the grid.
 - **Result pane (full width):** "Result Preview · sheet <name>" and "n conflicts remaining". Each unresolved hunk is
   a striped amber placeholder. Resolved rows carry their source tint and a Base / Incoming / Current badge.
 - **Footer:** the legend (Current green, Incoming blue, Same on both lavender, Conflict amber) and key hints.
@@ -179,6 +218,8 @@ Coverage gate: at least 90% branch coverage for `src/engine` and `src/ooxml` (co
 | --- | --- |
 | Patching XML breaks rarely used parts (threaded comments, slicers, timelines, sensitivity labels) | Copy untouched parts byte for byte; block when a patched part is referenced by an unknown construct; Excel-backed fidelity checks. |
 | Shared formulas and style remapping across hunks | Expand shared formulas covering changed rows; dedicated round-trip tests. |
+| Formulas in rows that move, or in a result with an inserted or removed column | The engine returns source cells verbatim. The writer re-targets references (`moveFormula`, column mapping), and blocks references it cannot re-target. |
+| Rendered pivot table cells differ when the source data differs (they show as row hunks in phase 2) | Phase 3 reads pivot locations and excludes or blocks those ranges; the pivot cache refreshes on load. |
 | Pivot caches and table ranges referencing merged rows | Detect and block or warn, naming the sheet and cell. |
 | 50,000-row sheets freezing the UI | Worker thread, virtualised grid, incremental messages. |
 | Rebase labels confusing users | Read `.git/rebase-merge` state and show real branch or commit names. |
