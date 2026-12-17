@@ -69,7 +69,7 @@
 - **TypeScript 6.0.3, not 7.0.2.** `typescript-eslint` 8.76.0 supports TypeScript `<6.1.0`.
 - **Minimum VS Code 1.150.0** (chosen by the user). Integration tests run on exactly that version; set
   `VSCODE_TEST_VERSION=stable` to test the latest.
-- **License MIT**, publisher `YashRathore` (as set in `package.json`). The LICENSE copyright line uses the
+- **License MIT**, publisher `IvsYashRathore` (as set in `package.json`). The LICENSE copyright line uses the
   publisher name.
 - **Dependencies added** (all dev, all pinned): `fflate` 0.8.4 (MIT; zip for fixtures, becomes runtime in
   phase 3), `fast-xml-parser` 5.12.1 and `fast-xml-validator` 1.4.4 (MIT; test-only read-back and
@@ -736,7 +736,7 @@ Close checklist gaps 1 to 4 (they need a remote repository and your decisions), 
 ### Done
 
 - **Name.** Display name, package name and the `.vsix` are now **SheetWeave** (`sheetweave`, `sheetweave.vsix`,
-  Marketplace id `YashRathore.sheetweave`). Updated in the manifest, `package.nls.json`, README, CHANGELOG,
+  Marketplace id `IvsYashRathore.sheetweave`). Updated in the manifest, `package.nls.json`, README, CHANGELOG,
   TROUBLESHOOTING, ARCHITECTURE, PROGRESS, the release checklist, the build skill and spec, the mockup (renamed to
   `docs/SheetWeave — Merge Window Mockup.html`), the log channel, the webview title and fixture metadata.
 - **Public identifiers.** Commands, settings, the custom editor and the session file suffix moved from `excelMerge.*`
@@ -770,7 +770,8 @@ Close checklist gaps 1 to 4 (they need a remote repository and your decisions), 
 - Repository URL set to `https://github.com/iYashvsRathore/SheetWeave`. This supersedes "No repository URL was
   invented" above. README images resolve to that repository's `raw/HEAD/images/` path, so `images/` must be pushed
   before the Marketplace page shows them.
-- Kept `LICENSE` as is (copyright line `IvsYashRathore`); it differs from the publisher id `YashRathore`.
+- The publisher id was later changed from `YashRathore` to `IvsYashRathore`, which now matches the `LICENSE`
+  copyright line (`IvsYashRathore`).
 
 ### Next step
 

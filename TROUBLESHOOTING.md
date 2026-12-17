@@ -63,7 +63,7 @@ cell values or formulas.
 ## Where things are kept
 
 Backups, drafts and Open in Excel copies are in the extension's storage folder (VS Code's global storage for
-`YashRathore.sheetweave`), outside your repository. Open in Excel copies are removed when the window
+`IvsYashRathore.sheetweave`), outside your repository. Open in Excel copies are removed when the window
 closes. Backups and drafts stay until you delete them with **Delete All Backups…** or **Delete All Saved Drafts…**.
 
 ## Reporting a problem

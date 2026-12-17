@@ -3,7 +3,7 @@
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
   "version": "0.1.0",
-  "publisher": "YashRathore",
+  "publisher": "IvsYashRathore",
   "license": "MIT",
   "private": true,
   "icon": "images/icon.png",
