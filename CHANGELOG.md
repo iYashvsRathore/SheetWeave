@@ -14,3 +14,9 @@
 - Drafts (Ctrl+S) and hot-exit recovery of unsaved choices.
 - Commands to restore a backup and to delete backups or drafts.
 - Settings: `sheetWeave.autoMergeOneSided`, `sheetWeave.confirmHunkActions`, `sheetWeave.theme`.
+- Entry points: Command Palette, a merge icon and right-click entry on conflicted files in Source Control, a merge icon
+  in the editor toolbar, the Explorer menu, and **Open With… → SheetWeave (resolve merge conflict)** for `.xlsx` and
+  `.xlsm`.
+- Fixed: when one side edited the last row and the other side appended rows below it, the two changes were one
+  conflict, and Accept Combination kept both the edited row and an unchanged copy of it. They are now two
+  conflicts: the edit, and the appended rows.

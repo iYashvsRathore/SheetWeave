@@ -10,6 +10,7 @@
   "command.purgeBackups.title": "Delete All Backups…",
   "command.deleteDrafts.title": "Delete All Saved Drafts…",
   "customEditor.mergeWindow.displayName": "SheetWeave Merge Window",
+  "customEditor.openWith.displayName": "SheetWeave (resolve merge conflict)",
   "configuration.title": "SheetWeave",
   "configuration.autoMergeOneSided.description": "Pre-resolve a hunk as **Auto-merged** when only one side changed it and the base proves the other side did not touch it. Auto-merged hunks stay listed and can be changed. Takes effect when a merge window is opened or refreshed.",
   "configuration.confirmHunkActions.description": "Ask for confirmation before resolving a single hunk. Apply to sheet, Apply to workbook, Reset, Refresh and Accept Merge always ask.",

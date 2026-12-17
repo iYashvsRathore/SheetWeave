@@ -158,6 +158,7 @@
   "This workbook has no conflicts.": "This workbook has no conflicts.",
   "The merge window failed: {0}": "The merge window failed: {0}",
   "Resolve Excel Conflict": "Resolve Excel Conflict",
+  "Opening SheetWeave…": "Opening SheetWeave…",
   "Reading {0}": "Reading {0}",
   "The merge session file {0} is not valid: {1}. No files were changed.": "The merge session file {0} is not valid: {1}. No files were changed.",
   "Fix or regenerate the session file, then open it again.": "Fix or regenerate the session file, then open it again.",

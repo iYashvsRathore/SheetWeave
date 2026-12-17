@@ -5,6 +5,7 @@ import { createFixtureSession, listFixtureScenarios } from './host/fixtureSessio
 import { createConfiguredRunner } from './host/gitApi';
 import { deleteDraftsCommand, purgeBackupsCommand, restoreBackupCommand } from './host/maintenance';
 import { MERGE_VIEW_TYPE, MergeEditorProvider, translate } from './host/mergeEditor';
+import { OPEN_WITH_VIEW_TYPE, OpenWithProvider } from './host/openWithProvider';
 import { resolveExcelConflict } from './host/resolveCommand';
 import { TemporaryCopies } from './host/temporaryCopies';
 
@@ -37,6 +38,7 @@ export function activate(context: vscode.ExtensionContext): TestHooks {
   context.subscriptions.push(
     provider,
     vscode.window.registerCustomEditorProvider(MERGE_VIEW_TYPE, provider, { supportsMultipleEditorsPerDocument: true }),
+    vscode.window.registerCustomEditorProvider(OPEN_WITH_VIEW_TYPE, new OpenWithProvider(provider, boundary), { supportsMultipleEditorsPerDocument: true }),
     vscode.commands.registerCommand(
       'sheetWeave.showLog',
       boundary.guard({ operation: vscode.l10n.t('Show Log'), mayModifyFiles: false }, () => {

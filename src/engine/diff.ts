@@ -424,6 +424,32 @@ interface Group {
   readonly regions: Record<Side, { baseStart: number; baseEnd: number; sideStart: number; sideEnd: number }[]>;
 }
 
+type GroupRegion = Group['regions'][Side][number];
+
+/** A change that only edits or removes rows: it adds no rows beyond the ones it replaces. */
+const addsNoRows = (region: GroupRegion): boolean => region.sideEnd - region.sideStart <= region.baseEnd - region.baseStart;
+
+/**
+ * Whether a region that merely touches a group (shares only its edge) is a separate hunk. A pure
+ * insertion by one side next to an edit or deletion by the other side does not conflict with it:
+ * the base rows the edit covers are not the ones the insertion sits between. Keeping them in one hunk
+ * would make Accept Combination list the other side's unchanged copy of the edited row twice.
+ * Everything else that touches stays together: same-side neighbours, insertions by both sides at
+ * the same place, and a change that also inserts rows at that edge.
+ */
+function separateFromNeighbour(group: Group, side: Side, region: GroupRegion): boolean {
+  if (region.baseStart !== group.end || group.regions[side].length > 0) {
+    return false;
+  }
+  const other: Side = side === 'current' ? 'incoming' : 'current';
+  const groupIsInsertion = group.start === group.end;
+  const regionIsInsertion = region.baseStart === region.baseEnd;
+  if (regionIsInsertion === groupIsInsertion) {
+    return false;
+  }
+  return regionIsInsertion ? group.regions[other].every(addsNoRows) : addsNoRows(region);
+}
+
 function diffSheet(group: SheetGroup, hasBase: boolean, options: DiffOptions, context: CellKeyContext): SheetDiff {
   const key = sheetKeyOf(group);
   const names: Partial<Record<Version, string>> = {};
@@ -568,7 +594,7 @@ function buildHunks(
   const groups: Group[] = [];
   for (const { side, region } of tagged) {
     const last = groups[groups.length - 1];
-    if (last !== undefined && region.baseStart <= last.end) {
+    if (last !== undefined && region.baseStart <= last.end && !separateFromNeighbour(last, side, region)) {
       last.end = Math.max(last.end, region.baseEnd);
       last.regions[side].push(region);
     } else {

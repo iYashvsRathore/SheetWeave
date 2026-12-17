@@ -86,7 +86,11 @@ Implemented in phase 2 (`src/engine`, pure TypeScript, entry point `diffWorkbook
 - **Cells** compare type and value. Formula cells compare only the formula, in relative R1C1 form; the cached
   result is ignored because Excel recalculates on load. Style-only changes count only with `compareStyles`.
 - **Hunks:** each side's change regions, in base coordinates, are merged when they overlap or touch. Every
-  merged group is one independently resolved hunk.
+  merged group is one independently resolved hunk. Exception: a pure insertion by one side that only touches the
+  edge of an edit or deletion by the other side (for example current edits the last row while incoming appends
+  rows below it) is its own hunk. Otherwise Accept Combination would list the other side's unchanged copy of the
+  edited row twice. Same-side neighbours, insertions by both sides at one place, and a change that itself inserts
+  rows at that edge still share a hunk (`separateFromNeighbour` in `diff.ts`).
   - Classification: `incoming-only` or `current-only` (the other side did not touch the range), `both-added`
     (empty base range), `delete-vs-modify` (a base row deleted by one side and modified by the other), otherwise
     `both-modified`.

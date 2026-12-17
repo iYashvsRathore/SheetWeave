@@ -103,6 +103,8 @@ suite('Git conflicts', () => {
     const manifest = vscode.extensions.getExtension(extensionId())?.packageJSON as { contributes: { menus: Record<string, { command: string; when: string }[]> } };
     assert.ok(manifest.contributes.menus['scm/resourceState/context']?.some((m) => m.command === 'sheetWeave.resolveConflict' && m.when.includes('scmResourceGroup == merge')));
     assert.ok(manifest.contributes.menus['explorer/context']?.some((m) => m.command === 'sheetWeave.resolveConflict'));
+    const customEditors = (vscode.extensions.getExtension(extensionId())?.packageJSON as { contributes: { customEditors: { viewType: string; priority: string }[] } }).contributes.customEditors;
+    assert.ok(customEditors.some((e) => e.viewType === 'sheetWeave.openWith' && e.priority === 'option'), 'listed under Open With, never the default');
   });
 
   test('the built-in Git extension lists the conflicted workbook in its merge changes', async () => {

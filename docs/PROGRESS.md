@@ -761,7 +761,7 @@ Close checklist gaps 1 to 4 (they need a remote repository and your decisions), 
 | Check | Result |
 | --- | --- |
 | `npm run typecheck`, `npm run lint` | pass, 0 problems |
-| `npm test` | 716 tests pass in 34 files. On this machine the default 10 s hook timeout fails once under load (`git.test.ts` builds a repository; `app.test.tsx` worker start); with `--hookTimeout=120000` everything passes |
+| `npm test` | 666 tests pass in 33 files (run with `--hookTimeout=120000 --testTimeout=120000`). On this machine the default 10 s hook timeout fails `git.test.ts` (it builds a repository) and the `app.test.tsx` worker sometimes fails to start under load; `app.test.tsx` passes when run on its own |
 | `npm run test:integration` | 17 passing |
 | `npm run package`, `npm run release-check` | `sheetweave.vsix`, 15 files, 269 KB; PASS |
 
@@ -775,3 +775,33 @@ Close checklist gaps 1 to 4 (they need a remote repository and your decisions), 
 ### Next step
 
 Push the repository, then `vsce publish` (or upload `sheetweave.vsix`) and check both tabs on the Marketplace page.
+
+### Follow-up: edit next to an insertion split into two conflicts (2026-12-17)
+
+Reported on a real workbook: current edited the last row (row 72, first column) and incoming left it unchanged and
+appended rows below. The engine merged the two touching changes into one `both-modified` hunk, so Accept Combination
+(current first) produced the edited row, then incoming's unchanged copy of it, then the appended rows.
+- **Cause:** `buildHunks` in `src/engine/diff.ts` merged every pair of change regions that overlap or touch.
+- **Fix:** `separateFromNeighbour` keeps a pure insertion by one side apart from an edit or deletion by the other side
+  when they only touch at the edge. Same-side neighbours, insertions by both sides at the same place, and a change
+  that also inserts rows at that edge still share a hunk, so `both-added` and the 50,000-row expectations are unchanged.
+- **Tests:** `test/unit/engine/adjacentChanges.test.ts` (7 tests; the four that describe the bug failed before the
+  fix). Covers the reported case, an insertion above an edited row, a deletion next to an insertion, auto-merge, and
+  the cases that must still stay together.
+- **Not changed:** two edits to neighbouring rows by different sides (for example current edits row 71, incoming edits
+  row 72) are still one hunk, as in git.
+- Evidence: `npm test` 673 tests pass in 34 files (with the longer timeouts noted above), integration 17 passing.
+
+### Follow-up: more ways to start (2026-12-17)
+
+A user who installed the `.vsix` could not find a way to start from the "binary file" screen. Added:
+- **Open With… → SheetWeave (resolve merge conflict)** for `*.xlsx` and `*.xlsm` (`sheetWeave.openWith`, priority
+  `option`, so it is never the default). `src/host/openWithProvider.ts` shows a placeholder tab, runs Resolve Excel
+  Conflict, then closes the placeholder. On failure it reports through the error boundary (without waiting for the
+  toast to be dismissed) and reopens the file in its normal editor.
+- A hover icon on conflicted files in Source Control (`inline`), a looser `when` on the right-click entry (no longer
+  requires `scmProvider == git`), and a toolbar icon plus tab menu entry on open workbooks.
+- Verified in a clean VS Code profile: the picker lists the entry, a conflicted workbook opens the merge window with
+  no leftover tab, a non-conflicted one shows the "no merge conflict" error and reopens normally.
+- Not reproduced: why the right-click entry was missing in the user's own window. In Restricted Mode (Workspace Trust)
+  the commands disappear by design, because the manifest declares untrusted workspaces unsupported.

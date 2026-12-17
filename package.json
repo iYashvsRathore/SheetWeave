@@ -66,7 +66,8 @@
       {
         "command": "sheetWeave.resolveConflict",
         "title": "%command.resolveConflict.title%",
-        "category": "%command.category%"
+        "category": "%command.category%",
+        "icon": "$(git-merge)"
       },
       {
         "command": "sheetWeave.restoreBackup",
@@ -89,6 +90,11 @@
         {
           "command": "sheetWeave.resolveConflict",
           "when": "scmProvider == git && scmResourceGroup == merge && resourceExtname =~ /^\\.xls[xm]$/i",
+          "group": "inline@0"
+        },
+        {
+          "command": "sheetWeave.resolveConflict",
+          "when": "scmResourceGroup == merge && resourceExtname =~ /^\\.xls[xm]$/i",
           "group": "navigation@1"
         }
       ],
@@ -96,6 +102,20 @@
         {
           "command": "sheetWeave.resolveConflict",
           "when": "resourceExtname =~ /^\\.xls[xm]$/i && !explorerResourceIsFolder",
+          "group": "navigation@99"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "sheetWeave.resolveConflict",
+          "when": "resourceExtname =~ /^\\.xls[xm]$/i",
+          "group": "navigation@1"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "sheetWeave.resolveConflict",
+          "when": "resourceExtname =~ /^\\.xls[xm]$/i",
           "group": "navigation@99"
         }
       ]
@@ -110,6 +130,19 @@
           }
         ],
         "priority": "default"
+      },
+      {
+        "viewType": "sheetWeave.openWith",
+        "displayName": "%customEditor.openWith.displayName%",
+        "selector": [
+          {
+            "filenamePattern": "*.xlsx"
+          },
+          {
+            "filenamePattern": "*.xlsm"
+          }
+        ],
+        "priority": "option"
       }
     ],
     "configuration": {

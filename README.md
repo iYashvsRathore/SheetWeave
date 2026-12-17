@@ -36,9 +36,14 @@ each side changed, and builds the merged workbook from your choices.
 ## Resolving a conflicted Excel file
 
 1. Start a merge, rebase, cherry-pick or stash pop that conflicts in a workbook.
-2. Run **SheetWeave: Resolve Excel Conflict** from the Command Palette, from the workbook's context menu in **Source
-   Control → Merge Changes**, or from the Explorer. From the palette you can pick any conflicted workbook in the
-   open repositories.
+2. Start **SheetWeave** from any of these:
+   - the Command Palette: **SheetWeave: Resolve Excel Conflict**;
+   - the file in **Source Control → Merge Changes**: the merge icon that appears on hover, or the right-click menu;
+   - the open workbook: the merge icon in the editor toolbar, or **Open With… → SheetWeave (resolve merge conflict)**
+     (for example after VS Code says the file is binary);
+   - the Explorer's right-click menu.
+
+   From the palette you can pick any conflicted workbook in the open repositories.
 3. In the merge window, choose for each difference: **Accept Incoming**, **Accept Current**, or **Accept
    Combination** (both versions, either first). **Apply to sheet** and **Apply to workbook** do the same for every
    unresolved difference; **Revert**, **Undo** and **Redo** take a choice back.

@@ -179,6 +179,7 @@ export const STRINGS = {
 
   // Host: editor, drafts, commands
   'host.openWindow': 'Resolve Excel Conflict',
+  'host.openWith.opening': 'Opening SheetWeave…',
   'host.progress.load': 'Reading {0}',
   'host.error.session': 'The merge session file {0} is not valid: {1}. No files were changed.',
   'host.error.session.next': 'Fix or regenerate the session file, then open it again.',
