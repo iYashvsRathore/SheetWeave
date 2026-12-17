@@ -1,9 +1,15 @@
 # Allow-list: only the bundled extension, manifest, localisation and user documents ship.
 **
 !dist/extension.js
+!dist/worker.js
+!dist/webview/main.js
+!dist/webview/main.css
 !package.json
 !package.nls.json
 !l10n/**
+!images/icon.png
 !README.md
 !CHANGELOG.md
 !LICENSE
+!THIRD-PARTY-LICENSES.md
+!TROUBLESHOOTING.md

@@ -19,7 +19,7 @@ Use `showWarningMessage` with `{ modal: true, detail }`. Name the action button 
 | Open in Excel | Version picker only (Incoming, Current, Result preview) | Notice with the temporary copy's location |
 
 - Navigation, scrolling, filtering, Revert and theme changes never prompt. Revert is undoable.
-- Setting `excelMerge.confirmHunkActions` (default `true`) controls single-hunk prompts only.
+- Setting `sheetWeave.confirmHunkActions` (default `true`) controls single-hunk prompts only.
 - Every action gives visible feedback. Do not stack repeated toasts.
 
 ## 2. Graceful failure

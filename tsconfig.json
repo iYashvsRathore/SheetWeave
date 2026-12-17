@@ -21,5 +21,5 @@
     "noEmit": true
   },
   "include": ["src", "scripts", "test/unit", "test/fixtures/generator", "vitest.config.mts"],
-  "exclude": ["node_modules", "dist", "out", "test/integration"]
+  "exclude": ["node_modules", "dist", "out", "test/integration", "src/webview"]
 }

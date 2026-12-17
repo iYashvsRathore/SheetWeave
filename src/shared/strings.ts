@@ -1,0 +1,267 @@
+/**
+ * Every user-facing string of the host and the merge window, in English. The host passes each one
+ * through `vscode.l10n.t`, and sends the translated map to the webview. `l10n/bundle.l10n.json` is
+ * generated from this catalog (`npm run l10n`), and a test keeps the two in step.
+ * Placeholders are `{0}`, `{1}`. Messages never contain cell values or formulas.
+ */
+export const STRINGS = {
+  // Sides, versions and change words
+  'side.current': 'current',
+  'side.incoming': 'incoming',
+  'version.incoming': 'Incoming',
+  'version.current': 'Current',
+  'version.result': 'Result preview',
+  'change.unchanged': 'unchanged',
+  'change.renamed': 'renamed',
+  'change.added': 'added',
+  'change.deleted': 'deleted',
+  'change.absent': 'not present',
+  'describe.file': 'The file was deleted in the {0} version and changed in the other.',
+  'describe.sheet': 'Sheet conflict: current {0}, incoming {1}.',
+  'describe.column': 'Column conflict "{0}": current {1}, incoming {2}.',
+
+  // Actions
+  'action.incoming': 'Accept Incoming',
+  'action.current': 'Accept Current',
+  'action.combination-incoming-first': 'Accept Combination (Incoming First)',
+  'action.combination-current-first': 'Accept Combination (Current First)',
+  'scope.workbookName': 'the whole workbook',
+  'button.reset': 'Reset',
+  'button.refresh': 'Refresh',
+  'button.acceptMerge': 'Accept Merge',
+
+  // Confirmations
+  'confirm.hunk.title': '{0}?',
+  'confirm.hunk.detail': 'File: {0}\nSheet: {1}\nConflict {2} of {3}.',
+  'confirm.apply.title': '{0} for {1} conflict(s)?',
+  'confirm.apply.detail': 'File: {0}\nScope: {1}\nThis changes {2} unresolved conflict(s). Conflicts that are already resolved or auto-merged are left alone.',
+  'confirm.rows': 'Rows kept: {0}. Rows discarded: {1}.',
+  'confirm.columns': 'Columns kept: {0}. Columns discarded: {1}.',
+  'confirm.sheets': 'Sheets kept: {0}. Sheets discarded: {1}.',
+  'confirm.duplicatedRows': 'Warning: {0} modified row(s) will appear twice, once as each version.',
+  'confirm.duplicateKeys': 'Warning: {0} key value(s) will occur more than once ({1}).',
+  'confirm.undoable': 'You can undo this afterwards.',
+  'confirm.dontAsk': '{0} and don\'t ask again this session',
+  'confirm.reset.title': 'Reset resolutions for {0}?',
+  'confirm.reset.detail': 'File: {0}\nScope: {1}\nThis returns {2} resolved or auto-merged conflict(s) to unresolved.',
+  'confirm.refresh.title': 'Refresh and discard your resolutions?',
+  'confirm.refresh.detail': 'File: {0}\nRefreshing reads the workbook versions again and discards {1} resolution(s) you have made.',
+  'confirm.accept.title': 'Accept the merge of {0}?',
+  'confirm.accept.detail': 'File: {0}\nThe merged workbook will be written to {1}.',
+  'confirm.accept.sheet': 'Sheet {0}: {1} rows, {2} conflict(s) resolved.',
+  'confirm.accept.added': 'Sheets added: {0}.',
+  'confirm.accept.removed': 'Sheets removed: {0}.',
+  'confirm.accept.backup': 'The existing file is backed up first, and the written file is checked before it replaces the original.',
+  'confirm.accept.git': 'Then the file is marked resolved in git (git add).',
+  'confirm.accept.fileDelete': 'The file will be deleted (git rm).',
+  'confirm.accept.fileKeep': 'The {0} version of the file is kept as it is.',
+
+  // Feedback
+  'notice.resolved': 'Conflict {0} of {1}: {2}.',
+  'notice.applied': '{0} applied to {1} conflict(s). Rows kept: {2}, rows discarded: {3}.',
+  'notice.nothingToApply': 'There are no unresolved conflicts in {0}.',
+  'notice.reverted': 'Conflict {0} of {1} is unresolved again.',
+  'notice.nothingToReset': 'There are no resolutions to reset in {0}.',
+  'notice.reset': '{0} conflict(s) in {1} are unresolved again.',
+  'notice.undone': 'Undone.',
+  'notice.redone': 'Redone.',
+  'notice.opened': 'Opened a read-only copy at {0}. It is deleted when this merge window closes.',
+  'notice.refreshed': 'Refreshed. The workbook has {0} conflict(s).',
+  'notice.accepted': 'Merged {0} and saved it to {1}.',
+  'notice.acceptedDelete': 'Deleted {0}, as resolved.',
+  'notice.backupAt': 'Backup of the previous file: {0}',
+  'notice.noBackup': 'There was no previous file to back up.',
+  'progress.accept': 'Saving the merged {0}',
+  'open.title': 'Open in Excel: choose a version',
+  'open.incoming.detail': 'The incoming version, unchanged',
+  'open.current.detail': 'The current version, unchanged',
+  'open.result.detail': 'The merge result so far',
+  'open.result.unresolved': 'The merge result so far. {0} unresolved conflict(s) keep the current rows.',
+
+  // Errors raised by the merge session
+  'blocked.more': 'and {0} more',
+  'error.noVersion': 'The {0} version does not exist for this file.',
+  'error.noVersion.next': 'Choose another version.',
+  'error.previewBlocked': 'The result preview cannot be written: {0}. No files were changed.',
+  'error.previewBlocked.next': 'Open the incoming or current version instead, or resolve these in Excel.',
+  'error.unresolved': 'The merge still has {0} unresolved conflict(s). Nothing was written.',
+  'error.unresolved.next': 'Resolve every conflict, then choose Accept Merge again.',
+  'error.engineBlocked': 'The merge cannot be completed: {0}. Nothing was written.',
+  'error.engineBlocked.next': 'Resolve the workbook in Excel instead.',
+  'error.fileLevel': 'This resolution keeps or deletes the whole file, which is done through git. Nothing was written.',
+  'error.fileLevel.next': 'Use the git integration to keep or delete the file.',
+  'error.blocked': 'Accept Merge is blocked: {0}. Nothing was written.',
+  'error.blocked.next': 'Fix these in Excel, or choose a different resolution, then try again.',
+  'error.notPrepared': 'The merge changed after it was checked, so it was not written. Nothing was changed.',
+  'error.notPrepared.next': 'Choose Accept Merge again.',
+  'error.backupRead': 'Could not read {0} to back it up first. Nothing was changed.',
+  'error.backupRead.next': 'Check that the file is readable and not locked, then try again.',
+  'error.changedOnDisk': '{0} changed on disk after the merge window read it. Nothing was changed.',
+  'error.changedOnDisk.next': 'Refresh the merge window to read the new version, then resolve again.',
+  'error.backupWrite': 'Could not back up {0} first. Nothing was changed.',
+  'error.backupWrite.next': 'Check the disk space, then try again.',
+
+  // Merge window (webview)
+  'ui.title': '{0} — Resolve Excel Conflict',
+  'ui.merging': 'Merging {0} into {1}',
+  'ui.unresolved': '{0} unresolved',
+  'ui.allResolved': '✓ All resolved',
+  'ui.previous': '↑ Previous',
+  'ui.next': '↓ Next',
+  'ui.previous.title': 'Previous conflict (Shift+F7)',
+  'ui.next.title': 'Next conflict (F7)',
+  'ui.undo': 'Undo',
+  'ui.redo': 'Redo',
+  'ui.undo.title': 'Undo (Ctrl+Z)',
+  'ui.redo.title': 'Redo (Ctrl+Y)',
+  'ui.accept': 'Accept Merge',
+  'ui.accept.title': 'Enabled when no conflicts are left',
+  'ui.more': 'More actions',
+  'ui.more.title': 'More actions: Open in Excel, Refresh, Theme',
+  'ui.openInExcel': 'Open in Excel…',
+  'ui.refresh': 'Refresh',
+  'ui.theme': 'Theme',
+  'ui.theme.auto': 'Auto (VS Code)',
+  'ui.theme.light': 'Light',
+  'ui.theme.dark': 'Dark',
+  'ui.sheets': 'Sheets',
+  'ui.tab.unresolved': '{0}, {1} unresolved',
+  'ui.tab.resolved': '{0}, all resolved',
+  'ui.showOnlyChanged': 'Show only changed rows',
+  'ui.applySheet': 'Apply to sheet ▾',
+  'ui.applyWorkbook': 'Apply to workbook ▾',
+  'ui.apply.count': '{0} ({1})',
+  'ui.resetSheet': 'Reset sheet…',
+  'ui.resetWorkbook': 'Reset all…',
+  'ui.incoming': 'Incoming',
+  'ui.current': 'Current',
+  'ui.rows': '{0} · {1} rows',
+  'ui.noSheetHere': 'This sheet does not exist in this version.',
+  'ui.conflictOf': 'Conflict {0}/{1}',
+  'ui.bothIncomingFirst': 'Both: Incoming First',
+  'ui.bothCurrentFirst': 'Both: Current First',
+  'ui.acceptIncoming': 'Accept Incoming',
+  'ui.acceptCurrent': 'Accept Current',
+  'ui.comboIncoming': 'Accept Combination (Incoming First)',
+  'ui.comboCurrent': 'Accept Combination (Current First)',
+  'ui.forConflict': '{0} for conflict {1}',
+  'ui.resolvedWith': '✓ Resolved: {0}',
+  'ui.autoMergedWith': 'Auto-merged: {0}',
+  'ui.revert': 'Revert',
+  'ui.revert.label': 'Revert conflict {0}',
+  'ui.fold': '··· {0} rows unchanged',
+  'ui.fold.expand': 'Show {0} unchanged rows',
+  'ui.filler': 'no row',
+  'ui.result': 'Result',
+  'ui.result.preview': 'Preview · sheet {0}',
+  'ui.result.remaining': '{0} conflicts remaining',
+  'ui.result.none': 'No conflicts',
+  'ui.result.absent': 'This sheet is not part of the result.',
+  'ui.placeholder': '⚠ Conflict {0} of {1} — unresolved. Choose an option in the Incoming or Current pane above.',
+  'ui.source.base': 'Base',
+  'ui.source.incoming': 'Incoming',
+  'ui.source.current': 'Current',
+  'ui.legend.current': 'Current',
+  'ui.legend.incoming': 'Incoming',
+  'ui.legend.same': 'Same on both',
+  'ui.legend.conflict': 'Conflict',
+  'ui.keys': 'F7 / Shift+F7 · Ctrl+Z / Ctrl+Y',
+  'ui.notice.undo': 'Undo',
+  'ui.notice.dismiss': 'Dismiss',
+  'ui.busy': 'Working…',
+  'ui.splitter': 'Resize the result pane',
+  'ui.structural': 'Structural conflicts',
+  'ui.fileConflict': 'File conflict',
+  'ui.marker.added': 'added',
+  'ui.marker.changed': 'changed',
+  'ui.empty': 'This workbook has no conflicts.',
+  'ui.failed': 'The merge window failed: {0}',
+
+  // Host: editor, drafts, commands
+  'host.openWindow': 'Resolve Excel Conflict',
+  'host.progress.load': 'Reading {0}',
+  'host.error.session': 'The merge session file {0} is not valid: {1}. No files were changed.',
+  'host.error.session.next': 'Fix or regenerate the session file, then open it again.',
+  'host.error.input': 'Could not read {0}. No files were changed.',
+  'host.error.input.next': 'Check that the file exists and that you may read it.',
+  'host.error.draft': 'The saved resolutions for {0} could not be read, so they were ignored. No workbook was changed.',
+  'host.error.draft.next': 'Resolve the conflicts again.',
+  'host.error.openCopy': 'Could not write or open the copy of {0}. No workbook was changed.',
+  'host.error.openCopy.next': 'Check the disk space and that a default app for Excel files is set, then try again.',
+  'host.error.dev': 'The fixture workbooks were not found. No files were changed.',
+  'host.error.dev.next': 'Run "npm run fixtures" in the extension\'s folder, then try again.',
+  'host.draft.stale': 'The saved resolutions belong to different workbook versions and were ignored.',
+  'host.draft.restored': 'Restored {0} saved resolution(s).',
+  'host.draft.saved': 'Saved your resolutions as a draft. The workbook is only written by Accept Merge.',
+  'host.dev.pick': 'Choose a fixture scenario',
+  'host.untrusted': 'Resolving Excel conflicts needs a trusted workspace.',
+  'host.error.gitDisabled': 'The built-in Git extension is disabled or missing, so conflicted workbooks cannot be found. No files were changed.',
+  'host.error.gitDisabled.next': 'Enable the "Git" extension (vscode.git) and make sure "git.enabled" is on, then try again.',
+  'host.error.fileType': '{0} is not an .xlsx or .xlsm workbook. No files were changed.',
+  'host.error.fileType.next': 'Resolve .xls and .xlsb files in Excel; this extension reads .xlsx and .xlsm only.',
+  'host.noConflicts': 'No conflicted Excel workbooks were found in the open repositories.',
+  'host.pickConflict': 'Resolve Excel Conflict: choose a workbook',
+  'host.progress.git': 'Reading the conflict in {0}',
+  'host.error.backup': 'Could not access the backup of {0}. No workbook was changed.',
+  'host.error.backup.next': 'Check the extension storage folder and try again.',
+  'host.error.restoreLocked': '{0} is open in Excel, so the backup was not restored. No files were changed.',
+  'host.error.restoreLocked.next': 'Close the workbook in Excel, then restore the backup again.',
+  'host.backup.none': 'There are no backups.',
+  'host.backup.pick': 'Restore a backup: choose one',
+  'host.backup.restoreButton': 'Restore Backup',
+  'host.backup.confirm': 'Replace {0} with the backup?',
+  'host.backup.confirmDetail': 'File: {0}\nBackup taken: {1} ({2}).\nThe workbook as it is now will be overwritten. This cannot be undone, and the file is not staged in git.',
+  'host.backup.restored': 'Restored the backup over {0}.',
+  'host.drafts.none': 'There are no saved drafts.',
+  'host.purge.button': 'Delete',
+  'host.purge.count': '{0} file(s), {1}.',
+  'host.purge.backups.confirm': 'Delete all backups?',
+  'host.purge.backups.detail': 'Backups are copies of workbooks taken before a merge replaced them. They cannot be restored once deleted.',
+  'host.purge.backups.done': 'Deleted {0} backup file(s).',
+  'host.purge.drafts.confirm': 'Delete all saved drafts?',
+  'host.purge.drafts.detail': 'Drafts hold resolutions you saved with Ctrl+S in merge windows. Workbooks are not changed.',
+  'host.purge.drafts.done': 'Deleted {0} draft file(s).',
+} as const;
+
+export type StringKey = keyof typeof STRINGS;
+
+export const STRING_KEYS = Object.keys(STRINGS) as StringKey[];
+
+/** Strings the host passes to `vscode.l10n.t` as literals (the error boundary and command titles). */
+export const LITERAL_STRINGS: readonly string[] = [
+  'Show Log',
+  'Retry',
+  'Some files may have changed.',
+  'Your files were not changed.',
+  'Check the workbook before continuing.',
+  'No files were changed.',
+  '{0} failed because of an unexpected error.',
+  'Open the log for details.',
+  'Open Fixture Session',
+  'Restore Backup',
+  'Delete Backups',
+  'Delete Drafts',
+];
+
+/** The content of `l10n/bundle.l10n.json`: every message, keyed by itself. */
+export function l10nBundle(): Record<string, string> {
+  const bundle: Record<string, string> = {};
+  for (const message of [...LITERAL_STRINGS, ...Object.values<string>(STRINGS)]) {
+    bundle[message] = message;
+  }
+  return bundle;
+}
+
+export type Translate = (key: StringKey, ...args: readonly (string | number)[]) => string;
+
+export function format(template: string, args: readonly (string | number)[]): string {
+  return template.replace(/\{(\d+)\}/g, (match, index: string) => {
+    const value = args[Number(index)];
+    return value === undefined ? match : String(value);
+  });
+}
+
+/** Builds a translator over translated strings; a missing key falls back to English. */
+export function makeTranslate(strings: Readonly<Record<string, string>>): Translate {
+  return (key, ...args) => format(strings[key] ?? STRINGS[key], args);
+}

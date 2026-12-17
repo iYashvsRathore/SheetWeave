@@ -1,5 +1,5 @@
 import { amount, CITIES, CUSTOMERS, pick, REGIONS, seededRandom } from './data';
-import { Styles, type CellInput, type RowInput, type SheetSpec, type WorkbookSpec } from './workbook';
+import { normaliseCell, Styles, type CellInput, type RowInput, type SheetSpec, type WorkbookSpec } from './workbook';
 
 /**
  * Catalogue of three-way merge scenarios. Each scenario gives the workbook at the merge base,
@@ -118,7 +118,7 @@ const salesReport: Scenario = {
   id: 'three-sheets',
   fileName: 'sales-report.xlsx',
   description:
-    'Conflicts on three sheets. Orders: both append. Customers: same cell edited on both sides, a row deleted by current but edited by incoming, and one one-sided edit per side (unresolved by default; auto-merged only with excelMerge.autoMergeOneSided). Summary: both change the count and total formulas; incoming changes the owner only.',
+    'Conflicts on three sheets. Orders: both append. Customers: same cell edited on both sides, a row deleted by current but edited by incoming, and one one-sided edit per side (unresolved by default; auto-merged only with sheetWeave.autoMergeOneSided). Summary: both change the count and total formulas; incoming changes the owner only.',
   inSampleRepo: true,
   build: () => {
     const orders = baseOrders();
@@ -244,6 +244,65 @@ const multiHunkInsert: Scenario = {
       current: workbook(sheet('Ledger', 1, insertAfterDataRow(base, 60, 3, 'CUR', 53), { columnWidths: ledgerWidths })),
       incoming: workbook(sheet('Ledger', 1, insertAfterDataRow(base, 20, 5, 'INC', 52), { columnWidths: ledgerWidths })),
     };
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Layout shift: rows inserted inside ranges that formulas, formats, notes and charts refer to.
+// ---------------------------------------------------------------------------------------------
+
+function taskWorkbook(data: readonly RowInput[], extendedStyles: boolean): WorkbookSpec {
+  const n = data.length;
+  const hours = data.reduce((sum, row) => sum + Number(normaliseCell(row[2])?.v ?? 0), 0);
+  const last = n + 1;
+  const owners = ['Ira', 'Ben', 'Mei', 'Omar'];
+  const noteRow = data.findIndex((row) => row[0] === 'Task 14') + 2;
+  const linkRow = data.findIndex((row) => row[0] === 'Task 09') + 2;
+  return {
+    sheets: [
+      sheet(
+        'Tasks',
+        1,
+        [
+          ['Task', 'Owner', 'Hours'],
+          ...data,
+          ['Total', null, { f: `SUM(C2:C${last})`, v: hours }],
+          ['Reviewed by finance', null, null],
+        ],
+        {
+          columnWidths: [14, 10, 8],
+          mergeCells: [`A${last + 2}:C${last + 2}`],
+          conditionalFormatting: [{ sqref: `C2:C${last}`, greaterThan: 30 }],
+          listValidations: [{ sqref: `B2:B${last}`, values: owners }],
+          notes: [{ ref: `B${noteRow}`, author: 'Ira', text: 'Check with finance' }],
+          hyperlinks: [{ ref: `A${linkRow}`, target: 'https://example.com/spec' }],
+          // Excel moves the chart with its cells: rows inserted above its bottom edge stretch it.
+          chart: { title: 'Hours by task', from: { row: 0, col: 5 }, to: { row: 15 + (n - 20), col: 12 }, firstRow: 1, lastRow: n, categoryCol: 0, valueCol: 2, seriesNameRow: 0 },
+        },
+      ),
+    ],
+    definedNames: [{ name: 'TaskHours', ref: `Tasks!$C$2:$C$${last}` }],
+    extendedStyles,
+  };
+}
+
+function taskRows(): RowInput[] {
+  const random = seededRandom(61);
+  return Array.from({ length: 20 }, (_, i): RowInput => [`Task ${String(i + 1).padStart(2, '0')}`, pick(random, ['Ira', 'Ben', 'Mei', 'Omar']), 5 + Math.floor(random() * 40)]);
+}
+
+const layoutShift: Scenario = {
+  id: 'layout-shift',
+  fileName: 'layout-shift.xlsx',
+  description:
+    'Incoming inserts 3 rows (in a new highlight style) inside the range used by a SUM total, conditional format, validation, chart, defined name, merged cells, a note and a hyperlink; current edits one row. The merge must move all of them.',
+  inSampleRepo: true,
+  build: () => {
+    const base = taskRows();
+    const current = base.map((row, i) => (i === 11 ? [row[0] ?? null, row[1] ?? null, Number(row[2]) + 1] : row));
+    const inserted: RowInput[] = ['Task 05a', 'Task 05b', 'Task 05c'].map((task, i) => [task, 'Lena', { v: 10 + i, s: Styles.highlight }]);
+    const incoming = [...base.slice(0, 5), ...inserted, ...base.slice(5)];
+    return { base: taskWorkbook(base, false), current: taskWorkbook(current, false), incoming: taskWorkbook(incoming, true) };
   },
 };
 
@@ -492,7 +551,7 @@ function richWorkbook(orders: RowInput[]): WorkbookSpec {
         code: [
           'Option Explicit',
           '',
-          "' Fixture macro. Excel Merge Resolver never runs macros; this only has to survive a merge.",
+          "' Fixture macro. SheetWeave never runs macros; this only has to survive a merge.",
           'Public Function OrderCount() As Long',
           '    OrderCount = Application.WorksheetFunction.CountA(ThisWorkbook.Worksheets("Orders").Range("A:A")) - 1',
           'End Function',
@@ -557,6 +616,7 @@ export const SCENARIOS: readonly Scenario[] = [
   multiHunk,
   multiHunkOverlap,
   multiHunkInsert,
+  layoutShift,
   sameCell,
   deleteVsEdit,
   renamedSheet,

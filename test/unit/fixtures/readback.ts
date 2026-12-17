@@ -117,7 +117,9 @@ export function relationships(parts: Readonly<Record<string, Uint8Array>>, sourc
   if (data === undefined) {
     return [];
   }
-  return children(child(parseXml(strFromU8(data)), 'Relationships'), 'Relationship').map((r) => ({
+  return children(child(parseXml(strFromU8(data)), 'Relationships'), 'Relationship')
+    .filter((r) => attr(r, 'TargetMode') !== 'External')
+    .map((r) => ({
     id: attr(r, 'Id') ?? '',
     type: attr(r, 'Type') ?? '',
     target: resolveTarget(source, attr(r, 'Target') ?? ''),

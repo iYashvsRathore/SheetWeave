@@ -1,8 +1,20 @@
 {
-  "extension.displayName": "Excel Merge Resolver",
-  "extension.description": "Resolve git merge conflicts in Excel workbooks (.xlsx, .xlsm) sheet by sheet and row by row.",
+  "extension.displayName": "SheetWeave",
+  "extension.description": "Resolve Git merge conflicts in Excel workbooks (.xlsx, .xlsm) sheet by sheet and row by row: Accept Current, Incoming or Combination, then Accept Merge.",
   "capabilities.untrustedWorkspaces.description": "Resolving a conflict reads and writes workbooks and runs git in the repository, so the workspace must be trusted.",
   "capabilities.virtualWorkspaces.description": "Conflict resolution needs a local git repository and file system, which virtual workspaces do not provide.",
-  "command.category": "Excel Merge",
-  "command.showLog.title": "Show Log"
+  "command.category": "SheetWeave",
+  "command.showLog.title": "Show Log",
+  "command.resolveConflict.title": "Resolve Excel Conflict",
+  "command.restoreBackup.title": "Restore Backup of a Merged Workbook…",
+  "command.purgeBackups.title": "Delete All Backups…",
+  "command.deleteDrafts.title": "Delete All Saved Drafts…",
+  "customEditor.mergeWindow.displayName": "SheetWeave Merge Window",
+  "configuration.title": "SheetWeave",
+  "configuration.autoMergeOneSided.description": "Pre-resolve a hunk as **Auto-merged** when only one side changed it and the base proves the other side did not touch it. Auto-merged hunks stay listed and can be changed. Takes effect when a merge window is opened or refreshed.",
+  "configuration.confirmHunkActions.description": "Ask for confirmation before resolving a single hunk. Apply to sheet, Apply to workbook, Reset, Refresh and Accept Merge always ask.",
+  "configuration.theme.description": "Colour theme of the merge window. A VS Code high-contrast theme always wins.",
+  "configuration.theme.auto": "Follow the active VS Code theme.",
+  "configuration.theme.light": "Always use light colours.",
+  "configuration.theme.dark": "Always use dark colours."
 }

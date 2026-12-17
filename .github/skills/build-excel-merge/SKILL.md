@@ -1,11 +1,11 @@
 ---
 name: build-excel-merge
-description: Build the Excel Merge Resolver VS Code extension one phase at a time. Use when asked to build, continue or verify a phase of the Excel merge conflict extension.
+description: Build the SheetWeave VS Code extension one phase at a time. Use when asked to build, continue or verify a phase of the Excel merge conflict extension.
 argument-hint: "phase number 1-6, or 'status'"
 disable-model-invocation: true
 ---
 
-# Build Excel Merge Resolver
+# Build SheetWeave
 
 Act as a principal software architect with deep knowledge of VS Code extensions, Git internals, Office Open XML and TypeScript.
 
@@ -13,7 +13,7 @@ Act as a principal software architect with deep knowledge of VS Code extensions,
 
 1. Read [spec.md](./spec.md) and [production-standards.md](./production-standards.md) completely.
 2. Read `docs/PROGRESS.md` if it exists.
-3. Follow the mockup `docs/Excel Merge Resolver — Merge Window Mockup.html` for layout, in its light and dark frames. Where the mockup and the spec differ, the spec wins.
+3. Follow the mockup `docs/SheetWeave — Merge Window Mockup.html` for layout, in its light and dark frames. Where the mockup and the spec differ, the spec wins.
 4. If the argument is `status`, report progress and stop.
 5. Refuse to start a phase whose earlier phases are not complete. Say what is missing.
 

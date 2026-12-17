@@ -29,10 +29,10 @@ suite('Extension activation', () => {
     assert.equal(extension.isActive, true);
 
     const commands = await vscode.commands.getCommands(true);
-    assert.ok(commands.includes('excelMerge.showLog'), 'excelMerge.showLog should be registered');
+    assert.ok(commands.includes('sheetWeave.showLog'), 'sheetWeave.showLog should be registered');
   });
 
   test('Show Log command runs without error', async () => {
-    await vscode.commands.executeCommand('excelMerge.showLog');
+    await vscode.commands.executeCommand('sheetWeave.showLog');
   });
 });

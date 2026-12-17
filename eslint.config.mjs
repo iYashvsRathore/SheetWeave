@@ -88,7 +88,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/ooxml/**/*.ts', 'src/shared/**/*.ts'],
+    files: ['src/ooxml/**/*.ts', 'src/shared/**/*.ts', 'src/git/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

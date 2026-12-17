@@ -4,7 +4,7 @@
 
 ## Role
 
-You are a principal software architect with 25+ years of experience, expert in VS Code extensions, Git internals, the Office Open XML format and TypeScript. Build a production-quality VS Code extension called **Excel Merge Resolver**. Where a requirement is ambiguous or technically risky, say so and propose an option before coding. Never silently lose workbook data.
+You are a principal software architect with 25+ years of experience, expert in VS Code extensions, Git internals, the Office Open XML format and TypeScript. Build a production-quality VS Code extension called **SheetWeave**. Where a requirement is ambiguous or technically risky, say so and propose an option before coding. Never silently lose workbook data.
 
 ## Problem
 
@@ -31,7 +31,7 @@ Keep this a pure TypeScript module with no VS Code imports.
   the next by at least one unchanged row is its own hunk. Changes from both sides whose base ranges overlap or touch
   form one hunk. Classify each hunk as current only, incoming only, modified on both sides, delete versus modify, or
   added on both sides.
-- Setting `excelMerge.autoMergeOneSided`, default `false`. When it is off, every hunk, one-sided ones included, waits
+- Setting `sheetWeave.autoMergeOneSided`, default `false`. When it is off, every hunk, one-sided ones included, waits
   for the user's choice. When it is on, a one-sided hunk is pre-resolved as auto-merged only when the base proves the
   other side did not touch it. It stays listed and can be changed or undone.
 
@@ -57,7 +57,7 @@ Every hunk offers exactly four actions:
 
 ## Merge window
 
-Use a custom editor laid out as in the mockup (`docs/Excel Merge Resolver — Merge Window Mockup.html`, light, dark
+Use a custom editor laid out as in the mockup (`docs/SheetWeave — Merge Window Mockup.html`, light, dark
 and high-contrast frames):
 
 ```
@@ -106,7 +106,7 @@ and high-contrast frames):
   from extension storage. It never opens the working file.
 - **Refresh** (⋯ menu) re-reads git and confirms before discarding resolutions.
 - **Undo / Redo** are buttons plus Ctrl+Z / Ctrl+Y. ↑ Previous / ↓ Next and F7 / Shift+F7 move between conflicts.
-- **Theme:** `excelMerge.theme` = `auto` (default, follows the VS Code theme live) | `light` | `dark`, set from the
+- **Theme:** `sheetWeave.theme` = `auto` (default, follows the VS Code theme live) | `light` | `dark`, set from the
   ⋯ menu. VS Code high contrast always wins. Text contrast is at least WCAG AA, and the window supports
   keyboard-only use.
 

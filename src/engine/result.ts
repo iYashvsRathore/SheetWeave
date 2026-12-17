@@ -47,6 +47,14 @@ export interface SheetResult {
   readonly rows: readonly (ResultRow | ResultPlaceholder)[];
   /** Cell at result row `r` and result column `c`; `null` for an empty cell or a placeholder. */
   cell(r: number, c: number): Cell | null;
+  /** Which version, row and column supply the cell at result row `r` and column `c`. */
+  cellSource(r: number, c: number): CellSource | undefined;
+}
+
+export interface CellSource {
+  readonly version: Version;
+  readonly row: number;
+  readonly col: number;
 }
 
 export type WorkbookResult =
@@ -163,6 +171,10 @@ export function buildSheetResult(sheet: SheetDiff, states: ConflictStates, polic
         const col = columns[c]?.[side];
         return col === undefined ? null : (source[r]?.[col] ?? null);
       },
+      cellSource: (r, c) => {
+        const col = columns[c]?.[side];
+        return col === undefined || r < 0 || r >= rows.length ? undefined : { version: side, row: r, col };
+      },
     };
   }
 
@@ -206,29 +218,34 @@ export function buildSheetResult(sheet: SheetDiff, states: ConflictStates, polic
   }
 
   const versionRows = sheet.rows;
+  const cellSource = (r: number, c: number): CellSource | undefined => {
+    const row = rows[r];
+    const column = columns[c];
+    if (row === undefined || row.kind === 'placeholder' || column === undefined) {
+      return undefined;
+    }
+    const at = (version: Version): CellSource | undefined => {
+      const index = row[version];
+      const col = column[version];
+      return index === undefined || col === undefined ? undefined : { version, row: index, col };
+    };
+    if (column.current !== undefined && column.incoming !== undefined) {
+      return at(row.from);
+    }
+    // A column only one side has: its values come from that side's version of the row.
+    const owner: Side = column.current === undefined ? 'incoming' : 'current';
+    return row[owner] === undefined ? at('base') : at(owner);
+  };
   return {
     key: sheet.key,
     name,
     columns,
     rows,
     cell: (r, c) => {
-      const row = rows[r];
-      const column = columns[c];
-      if (row === undefined || row.kind === 'placeholder' || column === undefined) {
-        return null;
-      }
-      const read = (version: Version): Cell | null => {
-        const index = row[version];
-        const col = column[version];
-        return index === undefined || col === undefined ? null : (versionRows[version]?.[index]?.[col] ?? null);
-      };
-      if (column.current !== undefined && column.incoming !== undefined) {
-        return read(row.from);
-      }
-      // A column only one side has: its values come from that side's version of the row.
-      const owner: Side = column.current === undefined ? 'incoming' : 'current';
-      return row[owner] === undefined ? read('base') : read(owner);
+      const source = cellSource(r, c);
+      return source === undefined ? null : (versionRows[source.version]?.[source.row]?.[source.col] ?? null);
     },
+    cellSource,
   };
 }
 

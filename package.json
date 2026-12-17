@@ -1,25 +1,44 @@
 {
-  "name": "excel-merge-resolver",
+  "name": "sheetweave",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
   "version": "0.1.0",
-  "publisher": "IvsYashRathore",
+  "publisher": "YashRathore",
   "license": "MIT",
   "private": true,
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#0B3D2E",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/iYashvsRathore/SheetWeave#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iYashvsRathore/SheetWeave.git"
+  },
+  "bugs": {
+    "url": "https://github.com/iYashvsRathore/SheetWeave/issues"
+  },
   "engines": {
     "vscode": "^1.150.0",
     "node": ">=22.12.0"
   },
   "categories": [
     "SCM Providers",
+    "Visualization",
     "Other"
   ],
   "keywords": [
     "excel",
     "xlsx",
+    "xlsm",
+    "spreadsheet",
+    "workbook",
     "merge",
-    "conflict",
-    "git"
+    "merge conflict",
+    "conflict resolution",
+    "git",
+    "diff"
   ],
   "main": "./dist/extension.js",
   "l10n": "./l10n",
@@ -40,14 +59,92 @@
   "contributes": {
     "commands": [
       {
-        "command": "excelMerge.showLog",
+        "command": "sheetWeave.showLog",
         "title": "%command.showLog.title%",
         "category": "%command.category%"
+      },
+      {
+        "command": "sheetWeave.resolveConflict",
+        "title": "%command.resolveConflict.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "sheetWeave.restoreBackup",
+        "title": "%command.restoreBackup.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "sheetWeave.purgeBackups",
+        "title": "%command.purgeBackups.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "sheetWeave.deleteDrafts",
+        "title": "%command.deleteDrafts.title%",
+        "category": "%command.category%"
       }
-    ]
+    ],
+    "menus": {
+      "scm/resourceState/context": [
+        {
+          "command": "sheetWeave.resolveConflict",
+          "when": "scmProvider == git && scmResourceGroup == merge && resourceExtname =~ /^\\.xls[xm]$/i",
+          "group": "navigation@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "sheetWeave.resolveConflict",
+          "when": "resourceExtname =~ /^\\.xls[xm]$/i && !explorerResourceIsFolder",
+          "group": "navigation@99"
+        }
+      ]
+    },
+    "customEditors": [
+      {
+        "viewType": "sheetWeave.mergeWindow",
+        "displayName": "%customEditor.mergeWindow.displayName%",
+        "selector": [
+          {
+            "filenamePattern": "*.sheetweave.json"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "configuration": {
+      "title": "%configuration.title%",
+      "properties": {
+        "sheetWeave.autoMergeOneSided": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%configuration.autoMergeOneSided.description%"
+        },
+        "sheetWeave.confirmHunkActions": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%configuration.confirmHunkActions.description%"
+        },
+        "sheetWeave.theme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "enumDescriptions": [
+            "%configuration.theme.auto%",
+            "%configuration.theme.light%",
+            "%configuration.theme.dark%"
+          ],
+          "default": "auto",
+          "markdownDescription": "%configuration.theme.description%"
+        }
+      }
+    }
   },
   "scripts": {
-    "typecheck": "tsc -p . && tsc -p test/integration",
+    "typecheck": "tsc -p . && tsc -p src/webview && tsc -p test/webview && tsc -p test/integration",
     "build": "npm run typecheck && node esbuild.mjs",
     "build:production": "node esbuild.mjs --production",
     "vscode:prepublish": "npm run typecheck && npm run build:production",
@@ -57,12 +154,25 @@
     "test:integration": "node esbuild.mjs --integration && node out/test/integration/runTest.js",
     "fixtures": "node esbuild.mjs --scripts && node out/scripts/generate-fixtures.js",
     "sample-repo": "node esbuild.mjs --scripts && node out/scripts/create-sample-repo.js",
-    "package": "vsce package --no-dependencies --out excel-merge-resolver.vsix"
+    "merged": "node esbuild.mjs --scripts && node out/scripts/write-merged.js",
+    "l10n": "node esbuild.mjs --scripts && node out/scripts/generate-l10n.js",
+    "licenses": "node esbuild.mjs --scripts && node out/scripts/generate-licenses.js",
+    "release-check": "node esbuild.mjs --scripts && node out/scripts/release-check.js",
+    "package": "vsce package --no-dependencies --out sheetweave.vsix"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/mocha": "10.0.10",
     "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@types/vscode": "1.150.0",
     "@vitest/coverage-v8": "5.1.2",
     "@vscode/test-electron": "3.1.0",
@@ -71,8 +181,8 @@
     "eslint": "10.17.0",
     "fast-xml-parser": "5.12.1",
     "fast-xml-validator": "1.4.4",
-    "fflate": "0.8.4",
     "globals": "17.15.0",
+    "jsdom": "31.3.0",
     "mocha": "12.0.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",

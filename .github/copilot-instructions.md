@@ -1,4 +1,4 @@
-# Excel Merge Resolver: standing rules
+# SheetWeave: standing rules
 
 This repository builds a VS Code extension that resolves git merge conflicts in Excel workbooks.
 The full specification is in `.github/skills/build-excel-merge/spec.md`.

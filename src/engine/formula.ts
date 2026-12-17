@@ -1,10 +1,10 @@
 /**
- * Formula reference conversion between A1 and relative R1C1 notation.
+ * Formula reference handling: A1 ↔ relative R1C1 conversion and a token scanner for rewriting.
  *
  * The engine compares formulas in R1C1 form, so a formula copied down a column (`D2*0.2`, `D3*0.2`)
- * compares equal. The same conversion expands shared formulas and lets the writer re-emit a formula
- * at another position. Only references are rewritten. Strings, quoted sheet names, structured
- * references, external workbook indexes and error literals are copied verbatim. Nothing is evaluated.
+ * compares equal. The scanner also lets the writer re-target references when rows and columns move.
+ * Only references are rewritten. Strings, structured references, error literals and function names are
+ * copied verbatim. Nothing is evaluated.
  */
 
 export const MAX_ROWS = 1_048_576;
@@ -16,21 +16,46 @@ export interface CellPosition {
   readonly col: number;
 }
 
-/** A resolved coordinate: an absolute 0-based index, and whether the reference was written as absolute. */
-interface Coord {
+/** A resolved coordinate: an absolute 0-based index, and whether the reference was written as absolute (`$`). */
+export interface Coord {
   readonly absolute: boolean;
   readonly index: number;
 }
 
-type Ref =
+export interface CellCoords {
+  readonly row: Coord;
+  readonly col: Coord;
+}
+
+export type Reference =
   | { readonly kind: 'cell'; readonly row: Coord; readonly col: Coord }
+  | { readonly kind: 'area'; readonly from: CellCoords; readonly to: CellCoords }
   | { readonly kind: 'rows'; readonly from: Coord; readonly to: Coord }
   | { readonly kind: 'cols'; readonly from: Coord; readonly to: Coord };
 
+/** A sheet prefix such as `Orders!`, `'My sheet'!`, `[1]Sheet1!`, `Jan:Mar!` or `[1]!`. */
+export interface SheetPrefix {
+  /** The prefix as written, including the `!`. */
+  readonly text: string;
+  /** Contents of the `[...]` external workbook index, when present. */
+  readonly external: string | undefined;
+  /** Unquoted sheet name; `undefined` for a workbook-level external name (`[1]!Name`). */
+  readonly sheet: string | undefined;
+  /** Last sheet of a 3D reference (`Jan:Mar!A1`). */
+  readonly lastSheet: string | undefined;
+}
+
+export type FormulaToken =
+  | { readonly kind: 'reference'; readonly prefix: SheetPrefix | undefined; readonly reference: Reference }
+  | { readonly kind: 'name'; readonly prefix: SheetPrefix | undefined; readonly name: string }
+  | { readonly kind: 'structured'; readonly table: string };
+
 interface Parsed {
-  readonly ref: Ref;
+  readonly ref: Reference;
   readonly end: number;
 }
+
+type RefParser = (text: string, at: number) => Parsed | undefined;
 
 export function columnLetters(col: number): string {
   let n = col + 1;
@@ -58,6 +83,18 @@ export function columnIndex(letters: string): number {
 
 export function cellReference(position: CellPosition): string {
   return `${columnLetters(position.col)}${position.row + 1}`;
+}
+
+/** Parses `A1` or `A1:B2` (no `$`, no sheet) into 0-based positions, or `undefined`. */
+export function parseRange(text: string): { from: CellPosition; to: CellPosition } | undefined {
+  const match = /^([A-Za-z]{1,3})(\d{1,7})(?::([A-Za-z]{1,3})(\d{1,7}))?$/.exec(text.replace(/\$/g, ''));
+  if (match === null) {
+    return undefined;
+  }
+  const from = { row: Number(match[2]) - 1, col: columnIndex(match[1] as string) };
+  const to = match[3] === undefined ? from : { row: Number(match[4]) - 1, col: columnIndex(match[3]) };
+  const valid = (p: CellPosition): boolean => p.col >= 0 && p.row >= 0 && p.row < MAX_ROWS;
+  return valid(from) && valid(to) ? { from, to } : undefined;
 }
 
 const WORD_CHAR = /[\p{L}\p{N}_.\\?$]/u;
@@ -97,7 +134,7 @@ function a1Col(dollar: string | undefined, letters: string | undefined): Coord |
   return col >= 0 ? { absolute: dollar === '$', index: col } : undefined;
 }
 
-function parseA1(text: string, at: number): Parsed | undefined {
+const parseA1: RefParser = (text, at) => {
   const cell = match(A1_CELL, text, at);
   if (cell !== null) {
     const col = a1Col(cell[1], cell[2]);
@@ -120,7 +157,7 @@ function parseA1(text: string, at: number): Parsed | undefined {
     return from !== undefined && to !== undefined ? { ref: { kind: 'rows', from, to }, end: at + rows[0].length } : undefined;
   }
   return undefined;
-}
+};
 
 function r1c1Coord(relative: string | undefined, absolute: string | undefined, origin: number): Coord {
   if (absolute !== undefined) {
@@ -129,26 +166,41 @@ function r1c1Coord(relative: string | undefined, absolute: string | undefined, o
   return { absolute: false, index: origin + Number(relative ?? '0') };
 }
 
-function parseR1C1(text: string, at: number, position: CellPosition): Parsed | undefined {
-  const cell = match(R1C1_CELL, text, at);
-  if (cell !== null) {
-    const row = r1c1Coord(cell[1], cell[2], position.row);
-    const col = r1c1Coord(cell[3], cell[4], position.col);
-    return { ref: { kind: 'cell', row, col }, end: at + cell[0].length };
+function r1c1Parser(position: CellPosition): RefParser {
+  return (text, at) => {
+    const cell = match(R1C1_CELL, text, at);
+    if (cell !== null) {
+      const row = r1c1Coord(cell[1], cell[2], position.row);
+      const col = r1c1Coord(cell[3], cell[4], position.col);
+      return { ref: { kind: 'cell', row, col }, end: at + cell[0].length };
+    }
+    const rows = match(R1C1_ROWS, text, at);
+    if (rows !== null) {
+      const from = r1c1Coord(rows[1], rows[2], position.row);
+      const to = r1c1Coord(rows[3], rows[4], position.row);
+      return { ref: { kind: 'rows', from, to }, end: at + rows[0].length };
+    }
+    const cols = match(R1C1_COLS, text, at);
+    if (cols !== null) {
+      const from = r1c1Coord(cols[1], cols[2], position.col);
+      const to = r1c1Coord(cols[3], cols[4], position.col);
+      return { ref: { kind: 'cols', from, to }, end: at + cols[0].length };
+    }
+    return undefined;
+  };
+}
+
+/** Parses a reference and joins `cell:cell` into one area. */
+function parseReference(parse: RefParser, text: string, at: number): Parsed | undefined {
+  const first = parse(text, at);
+  if (first?.ref.kind !== 'cell' || text[first.end] !== ':') {
+    return first;
   }
-  const rows = match(R1C1_ROWS, text, at);
-  if (rows !== null) {
-    const from = r1c1Coord(rows[1], rows[2], position.row);
-    const to = r1c1Coord(rows[3], rows[4], position.row);
-    return { ref: { kind: 'rows', from, to }, end: at + rows[0].length };
+  const second = parse(text, first.end + 1);
+  if (second?.ref.kind !== 'cell') {
+    return first;
   }
-  const cols = match(R1C1_COLS, text, at);
-  if (cols !== null) {
-    const from = r1c1Coord(cols[1], cols[2], position.col);
-    const to = r1c1Coord(cols[3], cols[4], position.col);
-    return { ref: { kind: 'cols', from, to }, end: at + cols[0].length };
-  }
-  return undefined;
+  return { ref: { kind: 'area', from: first.ref, to: second.ref }, end: second.end };
 }
 
 /** Index just past a quoted run starting at `start`, where a doubled quote is an escaped quote. */
@@ -190,33 +242,110 @@ function skipBrackets(text: string, start: number): number {
   return text.length;
 }
 
+function skipWord(text: string, start: number): number {
+  let end = start;
+  while (isWordChar(text[end])) {
+    end++;
+  }
+  return end;
+}
+
+/** A sheet name segment at `at`: quoted or a bare word. Returns its unquoted text and end. */
+function sheetSegment(text: string, at: number): { name: string; end: number } | undefined {
+  if (text[at] === "'") {
+    const end = skipQuoted(text, at, "'");
+    return { name: text.slice(at + 1, end - 1).replace(/''/g, "'"), end };
+  }
+  if (isWordChar(text[at])) {
+    const end = skipWord(text, at);
+    return { name: text.slice(at, end), end };
+  }
+  return undefined;
+}
+
+/** Recognises a sheet prefix starting at `at`; `undefined` when the text there is not one. */
+function parsePrefix(text: string, at: number): { prefix: SheetPrefix; end: number } | undefined {
+  let i = at;
+  let external: string | undefined;
+  if (text[i] === '[') {
+    const close = skipBrackets(text, i);
+    external = text.slice(i + 1, close - 1);
+    i = close;
+    if (text[i] === '!') {
+      return { prefix: { text: text.slice(at, i + 1), external, sheet: undefined, lastSheet: undefined }, end: i + 1 };
+    }
+  }
+  const first = sheetSegment(text, i);
+  if (first === undefined) {
+    return undefined;
+  }
+  let sheet = first.name;
+  if (text[i] === "'" && external === undefined && sheet.startsWith('[')) {
+    const close = sheet.indexOf(']');
+    if (close > 0) {
+      external = sheet.slice(1, close);
+      sheet = sheet.slice(close + 1);
+    }
+  }
+  i = first.end;
+  let lastSheet: string | undefined;
+  if (text[i] === ':') {
+    const second = sheetSegment(text, i + 1);
+    if (second === undefined || text[second.end] !== '!') {
+      return undefined;
+    }
+    lastSheet = second.name;
+    i = second.end;
+  }
+  if (text[i] !== '!') {
+    return undefined;
+  }
+  return { prefix: { text: text.slice(at, i + 1), external, sheet, lastSheet }, end: i + 1 };
+}
+
+const RESERVED_WORDS = new Set(['TRUE', 'FALSE']);
+
+function isNameStart(ch: string | undefined): boolean {
+  return ch !== undefined && /[\p{L}_\\]/u.test(ch);
+}
+
 /**
- * Walks a formula and replaces every reference with `emit(ref, qualified)`. `qualified` is true when
- * the reference is prefixed by a sheet name (`Orders!A1`, `'My sheet'!A1:B2`).
+ * Walks a formula and passes every reference, name and structured reference to `onToken`, which
+ * returns the text to write in its place (`original` keeps it).
  */
-function rewrite(formula: string, parse: (text: string, at: number) => Parsed | undefined, emit: (ref: Ref, qualified: boolean) => string): string {
+function scan(formula: string, parse: RefParser, onToken: (token: FormulaToken, original: string) => string): string {
   let out = '';
   let i = 0;
-  let qualified = false;
+  // After a prefix, the reference or name that follows belongs to it.
+  const afterPrefix = (prefix: SheetPrefix, prefixEnd: number, start: number): number => {
+    const parsed = parseReference(parse, formula, prefixEnd);
+    if (parsed !== undefined) {
+      out += onToken({ kind: 'reference', prefix, reference: parsed.ref }, formula.slice(start, parsed.end));
+      return parsed.end;
+    }
+    const end = skipWord(formula, prefixEnd);
+    if (end > prefixEnd && formula[end] !== '(') {
+      out += onToken({ kind: 'name', prefix, name: formula.slice(prefixEnd, end) }, formula.slice(start, end));
+      return end;
+    }
+    out += formula.slice(start, prefixEnd);
+    return prefixEnd;
+  };
   while (i < formula.length) {
     const ch = formula[i] as string;
     if (ch === '"') {
       const end = skipQuoted(formula, i, '"');
       out += formula.slice(i, end);
       i = end;
-      qualified = false;
       continue;
     }
-    if (ch === "'") {
-      const end = skipQuoted(formula, i, "'");
-      const prefix = formula[end] === '!';
-      out += formula.slice(i, prefix ? end + 1 : end);
-      i = prefix ? end + 1 : end;
-      qualified = prefix;
-      continue;
-    }
-    if (ch === '[') {
-      const end = skipBrackets(formula, i);
+    if (ch === "'" || ch === '[') {
+      const prefix = parsePrefix(formula, i);
+      if (prefix !== undefined) {
+        i = afterPrefix(prefix.prefix, prefix.end, i);
+        continue;
+      }
+      const end = ch === "'" ? skipQuoted(formula, i, "'") : skipBrackets(formula, i);
       out += formula.slice(i, end);
       i = end;
       continue;
@@ -227,35 +356,56 @@ function rewrite(formula: string, parse: (text: string, at: number) => Parsed | 
       const end = error === null ? i + 1 : ERROR_LITERAL.lastIndex;
       out += formula.slice(i, end);
       i = end;
-      qualified = false;
       continue;
     }
     if (isWordChar(ch)) {
-      const parsed = parse(formula, i);
+      const parsed = parseReference(parse, formula, i);
       if (parsed !== undefined) {
-        out += emit(parsed.ref, qualified);
+        out += onToken({ kind: 'reference', prefix: undefined, reference: parsed.ref }, formula.slice(i, parsed.end));
         i = parsed.end;
-        // The second half of `Orders!A2:A9` belongs to the same sheet.
-        qualified = qualified && formula[i] === ':';
         continue;
       }
-      let end = i + 1;
-      while (isWordChar(formula[end])) {
-        end++;
+      const prefix = parsePrefix(formula, i);
+      if (prefix !== undefined) {
+        i = afterPrefix(prefix.prefix, prefix.end, i);
+        continue;
       }
-      const prefix = formula[end] === '!';
-      out += formula.slice(i, prefix ? end + 1 : end);
-      i = prefix ? end + 1 : end;
-      qualified = prefix;
+      const end = skipWord(formula, i);
+      const word = formula.slice(i, end);
+      const next = formula[end];
+      if (next === '[') {
+        const close = skipBrackets(formula, end);
+        out += onToken({ kind: 'structured', table: word }, formula.slice(i, close));
+        i = close;
+        continue;
+      }
+      if (next !== '(' && isNameStart(ch) && !RESERVED_WORDS.has(word.toUpperCase())) {
+        out += onToken({ kind: 'name', prefix: undefined, name: word }, word);
+      } else {
+        out += word;
+      }
+      i = end;
       continue;
     }
     out += ch;
     i++;
-    if (ch !== ':') {
-      qualified = false;
-    }
   }
   return out;
+}
+
+/** Rewrites the tokens of an A1 formula. `onToken` returns the replacement text. */
+export function transformFormula(formula: string, onToken: (token: FormulaToken, original: string) => string): string {
+  return scan(formula, parseA1, onToken);
+}
+
+/** Every token of an A1 formula, in order. */
+export function formulaTokens(formula: string): FormulaToken[] {
+  const tokens: FormulaToken[] = [];
+  scan(formula, parseA1, (token, original) => {
+    tokens.push(token);
+    return original;
+  });
+  return tokens;
 }
 
 function relative(letter: string, offset: number): string {
@@ -268,38 +418,73 @@ function relative(letter: string, offset: number): string {
  * inserted column does not change formulas that refer across it.
  */
 export function toR1C1(formula: string, at: CellPosition, mapColumn?: (col: number) => number): string {
-  return rewrite(formula, parseA1, (ref, qualified) => {
+  return transformFormula(formula, (token, original) => {
+    if (token.kind !== 'reference') {
+      return original;
+    }
+    const qualified = token.prefix !== undefined;
     const map = qualified || mapColumn === undefined ? (c: number): number => c : mapColumn;
     const originCol = map(at.col);
     const row = (c: Coord): string => (c.absolute ? `R${c.index + 1}` : relative('R', c.index - at.row));
     const col = (c: Coord): string => (c.absolute ? `C${map(c.index) + 1}` : relative('C', map(c.index) - originCol));
+    const ref = token.reference;
+    let text: string;
     switch (ref.kind) {
       case 'cell':
-        return row(ref.row) + col(ref.col);
+        text = row(ref.row) + col(ref.col);
+        break;
+      case 'area':
+        text = `${row(ref.from.row)}${col(ref.from.col)}:${row(ref.to.row)}${col(ref.to.col)}`;
+        break;
       case 'rows':
-        return `${row(ref.from)}:${row(ref.to)}`;
+        text = `${row(ref.from)}:${row(ref.to)}`;
+        break;
       case 'cols':
-        return `${col(ref.from)}:${col(ref.to)}`;
+        text = `${col(ref.from)}:${col(ref.to)}`;
+        break;
     }
+    return (token.prefix?.text ?? '') + text;
   });
+}
+
+function a1RowText(c: Coord): string | undefined {
+  return c.index >= 0 && c.index < MAX_ROWS ? `${c.absolute ? '$' : ''}${c.index + 1}` : undefined;
+}
+
+function a1ColText(c: Coord): string | undefined {
+  return c.index >= 0 && c.index < MAX_COLUMNS ? `${c.absolute ? '$' : ''}${columnLetters(c.index)}` : undefined;
+}
+
+/** A1 text of a reference, or `undefined` when a coordinate is off the sheet. */
+export function formatReference(ref: Reference): string | undefined {
+  const parts =
+    ref.kind === 'cell'
+      ? [a1ColText(ref.col), a1RowText(ref.row)]
+      : ref.kind === 'area'
+        ? [a1ColText(ref.from.col), a1RowText(ref.from.row), ':', a1ColText(ref.to.col), a1RowText(ref.to.row)]
+        : ref.kind === 'rows'
+          ? [a1RowText(ref.from), ':', a1RowText(ref.to)]
+          : [a1ColText(ref.from), ':', a1ColText(ref.to)];
+  return parts.includes(undefined) ? undefined : parts.join('');
 }
 
 /** Converts a relative R1C1 formula to A1 at `at`. References that fall off the sheet become `#REF!`. */
 export function fromR1C1(formula: string, at: CellPosition): string {
-  return rewrite(
-    formula,
-    (text, i) => parseR1C1(text, i, at),
-    (ref) => {
-      const row = (c: Coord): string | undefined => (c.index >= 0 && c.index < MAX_ROWS ? `${c.absolute ? '$' : ''}${c.index + 1}` : undefined);
-      const col = (c: Coord): string | undefined => (c.index >= 0 && c.index < MAX_COLUMNS ? `${c.absolute ? '$' : ''}${columnLetters(c.index)}` : undefined);
-      const parts =
-        ref.kind === 'cell' ? [col(ref.col), row(ref.row)] : ref.kind === 'rows' ? [row(ref.from), ':', row(ref.to)] : [col(ref.from), ':', col(ref.to)];
-      return parts.includes(undefined) ? '#REF!' : parts.join('');
-    },
-  );
+  return scan(formula, r1c1Parser(at), (token, original) => {
+    if (token.kind !== 'reference') {
+      return original;
+    }
+    return (token.prefix?.text ?? '') + (formatReference(token.reference) ?? '#REF!');
+  });
 }
 
 /** Rewrites an A1 formula written for `from` so that it applies at `to`, as Excel does when it copies a cell. */
 export function moveFormula(formula: string, from: CellPosition, to: CellPosition): string {
   return fromR1C1(toR1C1(formula, from), to);
+}
+
+/** A sheet name as it must appear in a formula prefix (quoted when Excel would quote it). */
+export function quoteSheetName(name: string): string {
+  const plain = /^[\p{L}_\\][\p{L}\p{N}_.]*$/u.test(name) && !/^[A-Za-z]{1,3}\d+$/.test(name) && !/^(?:R\d*C\d*|R|C)$/i.test(name) && !RESERVED_WORDS.has(name.toUpperCase());
+  return plain ? name : `'${name.replace(/'/g, "''")}'`;
 }

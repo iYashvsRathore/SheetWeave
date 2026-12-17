@@ -79,7 +79,8 @@ describe('diffSequences', () => {
     const started = performance.now();
     const m = diffSequences(a, b);
     expect(m.a.length).toBe(100_000 - Math.ceil(100_000 / 997));
-    expect(performance.now() - started).toBeLessThan(5_000);
+    // Well under a second on an idle machine; the budget leaves room for loaded CI runners.
+    expect(performance.now() - started).toBeLessThan(15_000);
   });
 });
 

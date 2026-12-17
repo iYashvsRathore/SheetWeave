@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Excel Merge Resolver — Merge Window Mockup</title>
+<title>SheetWeave — Merge Window Mockup</title>
 <!--
   Layout reference for phase 4. Self-contained: no network requests, no external fonts or images.
   Data is the sales-report.xlsx fixture (test/fixtures/generator/scenarios.ts, scenario "three-sheets"),
-  Customers sheet, default settings (excelMerge.autoMergeOneSided = false): 4 hunks on the sheet,
+  Customers sheet, default settings (sheetWeave.autoMergeOneSided = false): 4 hunks on the sheet,
   conflict 1 resolved with Accept Incoming, conflict 2 selected, 6 of 7 workbook conflicts left.
   Each frame emulates a VS Code theme by setting the --vscode-* variables the real webview receives.
   Where this mockup and .github/skills/build-excel-merge/spec.md differ, the spec wins.
@@ -169,19 +169,19 @@
 </style>
 </head>
 <body>
-<h1 class="page-title">Excel Merge Resolver — Merge Window Mockup</h1>
+<h1 class="page-title">SheetWeave — Merge Window Mockup</h1>
 <p class="page-note">
   Fixture <code>sales-report.xlsx</code>, sheet <b>Customers</b>, default settings. The sheet has four separate conflicts.
   Conflict 1 is resolved (Accept Incoming), conflict 2 is selected, 3 and 4 are unresolved, and 6 workbook conflicts are unresolved.
   The title bar and sheet bar follow the original mockup's compact layout. Open in Excel, Refresh and Theme are in the ⋯ menu.
-  The window follows the VS Code theme by default (<code>excelMerge.theme = auto</code>). The frames below show VS Code Light, Dark and High Contrast.
+  The window follows the VS Code theme by default (<code>sheetWeave.theme = auto</code>). The frames below show VS Code Light, Dark and High Contrast.
   The component states at the end show the bars, menus and dialogs that are not visible in the main frame.
 </p>
 
 <div id="frames"></div>
 
 <template id="win">
-  <div class="win" role="application" aria-label="Excel merge window">
+  <div class="win" role="application" aria-label="SheetWeave merge window">
     <div class="tbar" role="toolbar" aria-label="Merge">
       <h1>sales-report.xlsx — Resolve Excel Conflict</h1>
       <span class="muted">Merging <b>feature/q4</b> into <b>main</b></span>
@@ -256,7 +256,7 @@
     </tbody></table>
   </div>
   <div class="card">
-    <h3>Conflict bar: resolved, and auto-merged (excelMerge.autoMergeOneSided = true)</h3>
+    <h3>Conflict bar: resolved, and auto-merged (sheetWeave.autoMergeOneSided = true)</h3>
     <table><tbody>
       <tr class="bar"><td><span class="bar-label">Conflict 1/4</span><span class="state">✓ Resolved: Accept Incoming</span><button class="link">Revert</button></td></tr>
       <tr class="bar"><td><span class="bar-label">Conflict 3/4</span><span class="state">⇄ Auto-merged: Incoming only</span><button class="link">Accept Current</button><span class="sep">|</span><button class="link">Revert</button></td></tr>

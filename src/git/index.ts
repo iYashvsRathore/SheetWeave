@@ -1,0 +1,20 @@
+export { createGitRunner, type GitResult, type GitRunner } from './runner';
+export {
+  detectOperation,
+  findRepository,
+  listConflictedWorkbooks,
+  parseUnmerged,
+  readConflict,
+  readStage,
+  readStageIds,
+  readStages,
+  removeFile,
+  stageFile,
+  verifyUnchanged,
+  WORKBOOK_EXTENSIONS,
+  type ConflictedFile,
+  type GitOperation,
+  type OperationKind,
+  type StageIds,
+  type Stages,
+} from './repository';

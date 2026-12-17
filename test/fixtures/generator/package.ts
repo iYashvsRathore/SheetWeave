@@ -8,6 +8,7 @@ interface Relationship {
   readonly id: string;
   readonly type: string;
   readonly target: string;
+  readonly external?: boolean;
 }
 
 /**
@@ -41,10 +42,10 @@ export class PackageBuilder {
    * Adds a relationship from `source` (a part name, or '' for the package) and returns its id.
    * `target` is relative to the source part's folder.
    */
-  relate(source: string, type: string, target: string): string {
+  relate(source: string, type: string, target: string, external = false): string {
     const list = this.relationships.get(source) ?? [];
     const id = `rId${list.length + 1}`;
-    list.push({ id, type, target });
+    list.push(external ? { id, type, target, external } : { id, type, target });
     this.relationships.set(source, list);
     return id;
   }
@@ -89,7 +90,7 @@ export function relsPartName(source: string): string {
 function relationshipsXml(list: readonly Relationship[]): string {
   let xml = `${XML_DECLARATION}<Relationships xmlns="${NS.pkgRel}">`;
   for (const rel of list) {
-    xml += `<Relationship${attrs({ Id: rel.id, Type: rel.type, Target: rel.target })}/>`;
+    xml += `<Relationship${attrs({ Id: rel.id, Type: rel.type, Target: rel.target, TargetMode: rel.external === true ? 'External' : undefined })}/>`;
   }
   return `${xml}</Relationships>`;
 }

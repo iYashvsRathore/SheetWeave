@@ -71,6 +71,10 @@ export interface SheetSpec {
   readonly table?: TableSpec;
   readonly chart?: ChartSpec;
   readonly pivot?: PivotSpec;
+  /** Legacy notes (comments) with their VML shapes. */
+  readonly notes?: readonly { readonly ref: string; readonly author: string; readonly text: string }[];
+  /** External hyperlinks. The URLs are only stored; nothing is fetched. */
+  readonly hyperlinks?: readonly { readonly ref: string; readonly target: string }[];
 }
 
 export interface DefinedNameSpec {
@@ -88,6 +92,8 @@ export interface WorkbookSpec {
   /** Write xl/calcChain.xml listing every formula cell, as Excel does. */
   readonly calcChain?: boolean;
   readonly activeSheet?: number;
+  /** Add the {@link Styles.highlight} cell format (bold red font, yellow fill, `0.0%`) to the style sheet. */
+  readonly extendedStyles?: boolean;
 }
 
 /** cellXfs indices written by {@link stylesXml}. */
@@ -98,6 +104,8 @@ export const Styles = {
   decimal: 3,
   title: 4,
   date: 5,
+  /** Only present with `extendedStyles`. */
+  highlight: 6,
 } as const;
 
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -116,6 +124,8 @@ const CT = {
   drawing: 'application/vnd.openxmlformats-officedocument.drawing+xml',
   chart: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml',
   vbaProject: 'application/vnd.ms-office.vbaProject',
+  comments: `${SML}.comments+xml`,
+  vml: 'application/vnd.openxmlformats-officedocument.vmlDrawing',
   core: 'application/vnd.openxmlformats-package.core-properties+xml',
   app: 'application/vnd.openxmlformats-officedocument.extended-properties+xml',
 } as const;
@@ -228,6 +238,7 @@ export function buildWorkbook(spec: WorkbookSpec): Uint8Array {
   let tableCount = 0;
   let drawingCount = 0;
   let pivotCount = 0;
+  let noteCount = 0;
 
   spec.sheets.forEach((sheet, index) => {
     const partName = `xl/worksheets/sheet${index + 1}.xml`;
@@ -267,6 +278,25 @@ export function buildWorkbook(spec: WorkbookSpec): Uint8Array {
       tail.push(`<drawing r:id="${drawingRel}"/>`);
     }
 
+    if (sheet.notes !== undefined && sheet.notes.length > 0) {
+      noteCount++;
+      pkg.addPart(`xl/comments${noteCount}.xml`, commentsXml(sheet.notes), CT.comments);
+      pkg.addPart(`xl/drawings/vmlDrawing${noteCount}.vml`, vmlXml(sheet.notes, noteCount));
+      pkg.addDefault('vml', CT.vml);
+      pkg.relate(partName, `${REL}/comments`, `../comments${noteCount}.xml`);
+      const vmlRel = pkg.relate(partName, `${REL}/vmlDrawing`, `../drawings/vmlDrawing${noteCount}.vml`);
+      tail.push(`<legacyDrawing r:id="${vmlRel}"/>`);
+    }
+
+    let hyperlinks = '';
+    if (sheet.hyperlinks !== undefined && sheet.hyperlinks.length > 0) {
+      hyperlinks = '<hyperlinks>';
+      for (const link of sheet.hyperlinks) {
+        hyperlinks += `<hyperlink${attrs({ ref: link.ref, 'r:id': pkg.relate(partName, `${REL}/hyperlink`, link.target, true) })}/>`;
+      }
+      hyperlinks += '</hyperlinks>';
+    }
+
     if (sheet.table !== undefined) {
       tableCount++;
       const tablePart = `xl/tables/table${tableCount}.xml`;
@@ -275,11 +305,11 @@ export function buildWorkbook(spec: WorkbookSpec): Uint8Array {
       tail.push(`<tableParts count="1"><tablePart r:id="${tableRel}"/></tableParts>`);
     }
 
-    pkg.addPart(partName, worksheetXml(sheet, rows, sst, index === (spec.activeSheet ?? 0), tail, (ref) => formulaCells.push({ ref, sheetId: sheet.sheetId })), CT.worksheet);
+    pkg.addPart(partName, worksheetXml(sheet, rows, sst, index === (spec.activeSheet ?? 0), tail, hyperlinks, (ref) => formulaCells.push({ ref, sheetId: sheet.sheetId })), CT.worksheet);
   });
 
   pkg.relate(wbPart, `${REL}/styles`, 'styles.xml');
-  pkg.addPart('xl/styles.xml', stylesXml(), CT.styles);
+  pkg.addPart('xl/styles.xml', stylesXml(spec.extendedStyles === true), CT.styles);
   pkg.relate(wbPart, `${REL}/sharedStrings`, 'sharedStrings.xml');
   pkg.addPart('xl/sharedStrings.xml', sst.toXml(), CT.sharedStrings);
 
@@ -318,6 +348,9 @@ function validateSpec(spec: WorkbookSpec): void {
     }
     if (isMacroEnabled(spec) && sheet.codeName === undefined) {
       throw new Error(`Macro-enabled fixtures need a codeName for sheet ${sheet.name}`);
+    }
+    if (spec.extendedStyles !== true && sheet.rows.some((row) => row.some((cell) => normaliseCell(cell)?.s === Styles.highlight))) {
+      throw new Error(`Sheet ${sheet.name} uses the highlight style without extendedStyles`);
     }
     names.add(key);
     ids.add(sheet.sheetId);
@@ -358,6 +391,7 @@ function worksheetXml(
   sst: SharedStrings,
   active: boolean,
   tail: readonly string[],
+  hyperlinks: string,
   onFormula: (ref: string) => void,
 ): string {
   let maxCol = 0;
@@ -419,6 +453,7 @@ function worksheetXml(
     }
     xml += '</dataValidations>';
   }
+  xml += hyperlinks;
   xml += '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>';
   return `${xml}${tail.join('')}</worksheet>`;
 }
@@ -490,26 +525,33 @@ function workbookXml(
   return `${xml}</workbook>`;
 }
 
-export function stylesXml(): string {
+export function stylesXml(extended = false): string {
+  // The extended sheet adds one custom number format, font, fill and cell format (Styles.highlight),
+  // so a workbook that uses it has a style the standard sheet lacks.
   return (
     `${XML_DECLARATION}<styleSheet xmlns="${NS.main}">` +
-    '<fonts count="3">' +
+    (extended ? '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts>' : '') +
+    `<fonts count="${extended ? 4 : 3}">` +
     '<font><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>' +
     '<font><b/><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>' +
     '<font><b/><sz val="14"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>' +
+    (extended ? '<font><b/><sz val="11"/><color rgb="FFC00000"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>' : '') +
     '</fonts>' +
-    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
-    '<fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    `<fills count="${extended ? 4 : 3}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>` +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/><bgColor indexed="64"/></patternFill></fill>' +
+    (extended ? '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill>' : '') +
+    '</fills>' +
     '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
     '<border><left/><right/><top/><bottom style="thin"><color indexed="64"/></bottom><diagonal/></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="6">' +
+    `<cellXfs count="${extended ? 7 : 6}">` +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' +
     '<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
     '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
     '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
     '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    (extended ? '<xf numFmtId="164" fontId="3" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' : '') +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '<dxfs count="1"><dxf><font><color rgb="FF9C0006"/></font><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf></dxfs>' +
@@ -518,6 +560,37 @@ export function stylesXml(): string {
   );
 }
 
+function commentsXml(notes: NonNullable<SheetSpec['notes']>): string {
+  const authors = [...new Set(notes.map((n) => n.author))];
+  let xml = `${XML_DECLARATION}<comments xmlns="${NS.main}"><authors>${authors.map((a) => `<author>${escapeXml(a)}</author>`).join('')}</authors><commentList>`;
+  for (const note of notes) {
+    xml += `<comment${attrs({ ref: note.ref, authorId: authors.indexOf(note.author) })}><text><r><t xml:space="preserve">${escapeXml(note.text)}</t></r></text></comment>`;
+  }
+  return `${xml}</commentList></comments>`;
+}
+
+/** The VML shapes Excel needs to display notes. Shape ids use block `n` (1024 * n + k). */
+function vmlXml(notes: NonNullable<SheetSpec['notes']>, block: number): string {
+  let xml =
+    '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">' +
+    `<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${block}"/></o:shapelayout>` +
+    '<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>';
+  notes.forEach((note, i) => {
+    const m = /^([A-Z]+)(\d+)$/.exec(note.ref);
+    if (m === null) {
+      throw new Error(`Invalid note ref ${note.ref}`);
+    }
+    const row = Number(m[2]) - 1;
+    const col = letterIndex(m[1] as string);
+    xml +=
+      `<v:shape id="_x0000_s${block * 1024 + i + 1}" type="#_x0000_t202" style="position:absolute;margin-left:80pt;margin-top:2pt;width:108pt;height:60pt;z-index:${i + 1};visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto">` +
+      '<v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/><v:path o:connecttype="none"/>' +
+      '<v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>' +
+      `<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>${col + 1}, 15, ${row}, 2, ${col + 3}, 15, ${row + 4}, 4</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row}</x:Row><x:Column>${col}</x:Column></x:ClientData>` +
+      '</v:shape>';
+  });
+  return `${xml}</xml>`;
+}
 function calcChainXml(cells: readonly { ref: string; sheetId: number }[]): string {
   let xml = `${XML_DECLARATION}<calcChain xmlns="${NS.main}">`;
   for (const cell of cells) {
@@ -711,7 +784,7 @@ function coreXml(): string {
     `${XML_DECLARATION}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
     'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ' +
     'xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
-    '<dc:creator>Excel Merge Resolver fixture generator</dc:creator>' +
+    '<dc:creator>SheetWeave fixture generator</dc:creator>' +
     '<dcterms:created xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z</dcterms:created>' +
     '<dcterms:modified xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z</dcterms:modified>' +
     '</cp:coreProperties>'

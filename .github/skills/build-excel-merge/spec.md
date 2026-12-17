@@ -1,4 +1,4 @@
-# Specification: Excel Merge Resolver
+# Specification: SheetWeave
 
 ## Problem
 
@@ -24,7 +24,7 @@ Git treats `.xlsx` and `.xlsm` as binary, so there are no conflict markers. Show
 - Changes from both sides whose base ranges overlap or touch form one hunk.
 - Classify each hunk: incoming only, current only, both modified, delete versus modify, both added. Rows added by
   both sides at the same position form one both-added hunk.
-- Setting `excelMerge.autoMergeOneSided` (default `false`):
+- Setting `sheetWeave.autoMergeOneSided` (default `false`):
   - `false`: every hunk, one-sided ones included, is unresolved until the user picks an action.
   - `true`: a one-sided hunk is pre-resolved as **Auto-merged** only when the base proves the other side did not
     touch it. It stays listed, navigable and changeable with the same four actions, and can be undone.
@@ -37,6 +37,17 @@ Git treats `.xlsx` and `.xlsm` as binary, so there are no conflict markers. Show
   - Formula cells compare the formula only (relative R1C1). The cached result is ignored because Excel
     recalculates on load.
   - Scenario 3's "1, 2 and 1" are per-sheet counts (Orders, Customers, Summary), four hunks in total.
+- Clarifications approved by the user (2026-12-17, phase 3):
+  - An incoming change outside the cell data that the writer cannot merge **blocks** Accept Merge, naming what
+    changed. This covers VBA, charts, notes, defined names, column widths, sheet settings and other parts.
+    - Volatile state Excel rewrites on every save is ignored: selection, active cell, scroll position, selected
+      tab, window size, calculation version, document properties and the thumbnail.
+  - Notes on rows that move are moved with them. Accept Merge blocks when a kept row from incoming carries a
+    note, when a noted row is removed, or when threaded comments would move.
+  - A formula that refers to a cell the merge removes blocks, naming the sheet and cell; it is never written
+    as `#REF!`.
+  - Style-only edits are not conflicts (see above), so a style-only edit incoming made to a cell the result
+    takes from current is not merged.
 
 ## Resolution actions
 
@@ -62,7 +73,7 @@ Git treats `.xlsx` and `.xlsm` as binary, so there are no conflict markers. Show
 ## Merge window
 
 A custom editor with a React webview and virtualised grid. The layout follows the mockup
-`docs/Excel Merge Resolver — Merge Window Mockup.html`. Where the mockup and this spec differ, this spec wins.
+`docs/SheetWeave — Merge Window Mockup.html`. Where the mockup and this spec differ, this spec wins.
 
 ```
 +--------------------------------------------------------------------------------------------+
@@ -153,7 +164,7 @@ Buttons and keys:
 
 Theme:
 
-- Setting `excelMerge.theme`: `auto` | `light` | `dark`, default `auto`. The ⋯ menu's Theme items write this setting.
+- Setting `sheetWeave.theme`: `auto` | `light` | `dark`, default `auto`. The ⋯ menu's Theme items write this setting.
 - `auto` follows the active VS Code theme through the `--vscode-*` CSS variables and the `vscode-light`,
   `vscode-dark` and `vscode-high-contrast` body classes, and updates live when the theme changes.
 - A VS Code high-contrast theme always wins over the override.
